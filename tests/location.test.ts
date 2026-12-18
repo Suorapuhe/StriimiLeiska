@@ -283,3 +283,25 @@ test('striimaajan näkymä erottaa puhelimen yhteyden ja GPS:n', () => {
   event({ type: 'phone', battery: 80 }, 200_000); engine.tick(200_000);
   assert.deepEqual([engine.dashboard(200_000).phoneAt, engine.dashboard(200_000).gpsAt, engine.dashboard(200_000).areaReady], [200_000, 2000, true]);
 });
+
+test('piilotettu kartta ei estä kaupunkia ja säätä, eikä piilossa kuljettua näytetä myöhemmin', () => {
+  const { engine, event, say } = setup(on());
+  say('o', '!map hide', 0, 'owner');
+  for (let t = 0; t <= 300_000; t += 10_000) { event({ type: 'location', lat: 60.5 + t / 1e8, lon: 25.5 }, t); engine.tick(t); }
+  assert.ok(engine.location.areaPoint, 'kaupunki ja sää saavat viivästetyn paikan');
+  say('o', '!map show', 300_000, 'owner');
+  for (let t = 301_000; t <= 320_000; t += 1000) engine.tick(t);
+  assert.deepEqual(engine.publicMap(), { position: null, route: [], pins: [] });
+});
+
+test('kodin piilottaminen napista kytkee kartan, ja koti pysyy piilossa', () => {
+  const { engine, event } = setup();
+  const walk = (lat: number, from: number) => { for (let t = from; t <= from + 400_000; t += 10_000) { event({ type: 'location', lat, lon: 25.5 }, t); engine.tick(t); } };
+  walk(60.5, 0);
+  assert.equal(engine.dashboard(400_000).location, 'off'); assert.equal(engine.publicMap().position, null);
+  assert.equal(engine.location.hideHere(400_000, false), true);
+  assert.equal(engine.dashboard(400_000).location, 'private');
+  walk(60.5, 400_000); assert.deepEqual(engine.publicMap(), { position: null, route: [], pins: [] });
+  walk(60.55, 810_000); assert.equal(engine.dashboard(1_210_000).location, 'visible'); assert.ok(engine.publicMap().position);
+  engine.location.clearSafePlaces(); assert.equal(engine.publicMap().position, null, 'ilman piilotettua kotia kartta on taas pois');
+});

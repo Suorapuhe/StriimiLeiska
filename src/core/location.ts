@@ -60,7 +60,8 @@ const END_RADIUS_M = 500;
  * Järjestys on tärkeä: piilotus, viive, yksityisyysalue, pyöristys.
  */
 export class LocationGate {
-  private pending: { point: Point; at: number }[] = [];
+  /** `area` = kuljettu kartan ollessa piilossa: vain kaupunkia ja säätä varten, ei koskaan kartalle */
+  private pending: { point: Point; at: number; area?: boolean }[] = [];
   private current: Point | null = null;
   /** Viivästetty paikka kaupunkia ja säätä varten, myös yksityisyysalueella. Ei koskaan overlayhin tai paneeliin. */
   private area: Point | null = null;
@@ -80,6 +81,8 @@ export class LocationGate {
     while (this.save.seeds.length < cfg.privacyZones.length) this.save.seeds.push([random(), random()]);
   }
 
+  /** Kartta toimii vasta, kun striimaaja on piilottanut ainakin yhden paikan: asetuksissa tai näkymän napilla. */
+  get enabled() { return this.cfg.enabled || this.safePlaces > 0; }
   get hidden() { return this.save.hidden; }
   get distanceM() { return this.save.distance; }
   toJSON() { return this.save; }
@@ -87,7 +90,7 @@ export class LocationGate {
   setHidden(hidden: boolean) {
     this.save.hidden = hidden;
     // Piilotuksen aikaista liikettä ei näytetä jälkikäteenkään.
-    this.pending = [];
+    for (const p of this.pending) p.area = true;
     this.cut();
   }
 
@@ -169,7 +172,7 @@ export class LocationGate {
 
   /** Striimaajalle kerrottava tila. Ei sisällä koordinaatteja. */
   status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'visible' {
-    if (!this.cfg.enabled) return 'off';
+    if (!this.enabled) return 'off';
     if (this.save.hidden) return 'hidden';
     if (!this.raw || now - this.raw.at > FRESH_MS) return 'nosignal';
     return this.isPrivate(this.raw.point) ? 'private' : 'visible';
@@ -183,7 +186,7 @@ export class LocationGate {
   get publicHeading() {
     if (this.demo) return this.demoMap()!.heading;
     // Ilman karttaa ja puhelinta kompassilla ei ole mitään näytettävää.
-    if (!this.cfg.enabled && this.save.heardAt === undefined) return null;
+    if (!this.enabled && this.save.heardAt === undefined) return null;
     return this.current && !this.save.hidden ? this.heading : 0;
   }
   get heardAt() { return this.raw?.at ?? null; }
@@ -208,9 +211,8 @@ export class LocationGate {
     if (newStart || this.save.hideNext) this.hideHere(now, true);
     this.save.hideNext = false;
     this.save.heardAt = now;
-    if (this.save.hidden) return;
     // Viive lasketaan hubin kellosta. Puhelimen väärä kello ei saa ohittaa viivettä.
-    this.pending.push({ point: [lon, lat], at: now });
+    this.pending.push({ point: [lon, lat], at: now, ...(this.save.hidden ? { area: true } : {}) });
     if (this.pending.length > 5000) this.pending.shift();
   }
 
@@ -222,12 +224,12 @@ export class LocationGate {
     if (this.save.lastAt && now - this.save.lastAt > ROUTE_TTL_MS && this.save.route.length) this.reset();
     if (this.save.safe?.some((z) => z.auto && now - z.at > SAFE_AUTO_TTL_MS)) this.save.safe = this.save.safe.filter((z) => !z.auto || now - z.at <= SAFE_AUTO_TTL_MS);
     const limit = now - this.cfg.delaySeconds * 1000;
-    while (this.pending[0] && this.pending[0].at <= limit) { const p = this.pending.shift()!; this.release(p.point, p.at, now); }
+    while (this.pending[0] && this.pending[0].at <= limit) { const p = this.pending.shift()!; if (p.area) this.area = p.point; else this.release(p.point, p.at, now); }
   }
 
   private release(raw: Point, at: number, now: number) {
     this.area = raw;
-    if (!this.cfg.enabled || this.frozen || this.isPrivate(raw)) return this.cut();
+    if (!this.enabled || this.frozen || this.isPrivate(raw)) return this.cut();
     this.measure(raw, at);
     const f = 10 ** this.cfg.decimals;
     const p: Point = [Math.round(raw[0] * f) / f, Math.round(raw[1] * f) / f];
@@ -260,7 +262,7 @@ export class LocationGate {
 
   publicMap(): MapState {
     if (this.demo && !this.save.hidden) return { position: this.demoMap(), route: [DEMO_WALK.slice(0, this.demo.step + 1)], pins: [] };
-    if (!this.cfg.enabled || this.save.hidden) return { position: null, route: [], pins: [] };
+    if (!this.enabled || this.save.hidden) return { position: null, route: [], pins: [] };
     return {
       position: this.current && { point: this.current, heading: this.heading },
       route: this.save.route,

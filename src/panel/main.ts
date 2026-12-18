@@ -112,7 +112,7 @@ function render() {
     ['Katsojat', k?.viewers != null ? number(k.viewers) : '–', !k ? 'Kick ei kytketty' : k.live ? 'Live' : 'Ei livenä', k?.live ? 'good' : 'idle'],
     ['Tilaajat', k?.subs != null ? number(k.subs) : '–', state.goal ? `Subigoalissa ${number(state.goal.current)}` : 'Ei subigoalia', 'idle'],
     ['Akku', b ? `${b.percent} %` : '–', !b ? 'Ei tietoa' : b.charging === null ? 'Laturi ei tiedossa' : b.charging ? 'Latautuu' : 'Ei laturissa', !b ? 'idle' : b.percent <= 20 || b.charging === false ? 'bad' : 'good'],
-    ['Kartta', PLACE[dash.location][0], dash.location === 'off' ? 'Piilota koti asetuksissa' : dash.location === 'private' ? 'Suojattu alue' : dash.location === 'hidden' ? 'Piilotit itse' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
+    ['Kartta', PLACE[dash.location][0], dash.location === 'off' ? 'Piilota ensin koti alta' : dash.location === 'private' ? 'Suojattu alue' : dash.location === 'hidden' ? 'Piilotit itse' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
     ['Puhelin', ago(dash.phoneAt), state.info.net ? `${state.info.net.type ?? 'Verkko'}${state.info.net.bars === null ? '' : `, kenttä ${state.info.net.bars}/4`}` : 'GPS ja akku', link(dash.phoneAt, 3 * 60_000)],
     ['Paikka', state.info.place?.split(',')[0] ?? 'Ei vielä', gpsNote(), !dash.gpsAt ? 'bad' : link(dash.gpsAt, 3 * 60_000) === 'bad' ? 'bad' : state.info.place ? 'good' : 'warn'],
     ['Kello', state.health.heartRate ? `${state.health.heartRate} bpm` : ago(dash.watchAt), 'Syke ja askeleet', link(dash.watchAt, 20 * 60_000)],

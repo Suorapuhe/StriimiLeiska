@@ -39,8 +39,8 @@ const commands: Record<string, Command> = {
 
   map(e, args) {
     if (args !== 'hide' && args !== 'show') return 'Muoto: !map hide tai !map show';
-    if (args === 'show' && !e.config.map.enabled) return 'Kartta on pois päältä asetuksissa';
     e.location.setHidden(args === 'hide');
+    if (args === 'show' && !e.location.enabled) return 'Kartta tulee näkyviin, kun piilotat ensin kotisi striimaajan näkymästä';
     return args === 'hide' ? 'Kartta piilotettu' : 'Kartta näkyvissä';
   },
 

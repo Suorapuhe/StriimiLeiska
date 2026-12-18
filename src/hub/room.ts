@@ -111,7 +111,7 @@ export class Room {
         const area = msg.area === 'rural' ? 'rural' : 'town';
         const text = msg.type === 'showplaces' ? (gate.clearSafePlaces(), 'Itse piilotetut paikat poistettu')
           : gate.hideHere(now, false, area) ? `Paikka piilotettu vähintään ${area === 'rural' ? '3 kilometrin' : '500 metrin'} säteellä, ja reitti poistettu alueelta`
-            : this.o.engine().config.map.enabled ? 'Puhelimelta ei ole tuoretta sijaintia. Piilota kartta varmuuden vuoksi: !map hide' : 'Kartta on pois päältä asetuksissa, joten sijaintia ei näytetä';
+            : 'Puhelimelta ei ole tullut GPS-paikkaa 10 minuuttiin, joten paikkaa ei voitu piilottaa. Avaa puhelimen sovellus ja paina Aloita. Kartan saa pois: !map hide';
         socket.send(JSON.stringify({ type: 'reply', text }));
       } else if (msg.type === 'test' && typeof msg.name === 'string') {
         if (this.o.onTest) this.o.onTest(msg.name, now);
