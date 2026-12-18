@@ -39,11 +39,11 @@ class AppTest {
     }
 
     @Test fun `karkea paikka ei syrjäytä tarkkaa`() {
-        assertFalse("tukiasema 12 s tarkan jälkeen", Fixes.replaces(15f, 12_000, 800f)); assertFalse(Fixes.replaces(15f, 59_000, 201f))
+        assertFalse("tukiasema 12 s tarkan jälkeen", Fixes.replaces(15f, 12_000, 800f)); assertFalse(Fixes.replaces(15f, 59_000, 201f)); assert(Fixes.usable(15f, 200_000))
         assertFalse("hetkellinen heikennys", Fixes.replaces(5f, 3_000, 60f))
-        for ((old, age, new) in listOf(Triple(15f, 61_000L, 800f), Triple(800f, 1_000L, 30f), Triple(800f, 1_000L, 900f), Triple(15f, 12_000L, 100f), Triple(15f, 2_000L, 12f))) assert(Fixes.replaces(old, age, new)) { "$old $age $new" }
-        assertEquals(listOf("off", "weak", "saver", "none", "none"), listOf(Fixes.reason(false, true, 5f, 0), Fixes.reason(true, true, 450f, 0), Fixes.reason(true, true, null, Long.MAX_VALUE), Fixes.reason(true, false, 5f, 90_000), Fixes.reason(true, false, null, Long.MAX_VALUE)))
-        assertEquals(listOf(false, true, true, false, false), listOf(Fixes.rough(150f, 0), Fixes.rough(600f, 0), Fixes.rough(5000f, 0), Fixes.rough(9000f, 0), Fixes.rough(600f, 90_000)))
+        for ((old, age, new) in listOf(Triple(15f, 301_000L, 800f), Triple(800f, 1_000L, 30f), Triple(800f, 1_000L, 900f), Triple(15f, 12_000L, 100f), Triple(15f, 2_000L, 12f))) assert(Fixes.replaces(old, age, new)) { "$old $age $new" }
+        assertEquals(listOf("off", "weak", "saver", "none", "none"), listOf(Fixes.reason(false, true, 5f, 0), Fixes.reason(true, true, 450f, 0), Fixes.reason(true, true, null, Long.MAX_VALUE), Fixes.reason(true, false, 5f, 400_000), Fixes.reason(true, false, null, Long.MAX_VALUE)))
+        assertEquals(listOf(false, true, true, false, false), listOf(Fixes.rough(150f, 0), Fixes.rough(600f, 0), Fixes.rough(5000f, 0), Fixes.rough(9000f, 0), Fixes.rough(600f, 400_000)))
         JSONObject(Messages.status(Messages.Phone(80, true, null, null), "weak", 600f, near = Messages.Near(61.5, 23.7, 600f))).let { assertEquals(61.5, it.getDouble("lat"), 0.0); assertEquals(600.0, it.getDouble("acc"), 0.0) }
         val s = JSONObject(Messages.status(Messages.Phone(80, true, null, null), "weak", 450.7f)); assertEquals("weak", s.getString("gps")); assertEquals(450, s.getInt("gpsAcc"))
     }

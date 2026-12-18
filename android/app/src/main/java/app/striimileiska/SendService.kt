@@ -17,6 +17,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.location.GnssStatus
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -67,6 +68,11 @@ class SendService : Service() {
         override fun onProviderEnabled(provider: String) {}
     }
 
+    /** Vain määrä näytölle: kertoo, estävätkö seinät GPS:n vai onko vika muualla. */
+    private val satellites = object : GnssStatus.Callback() {
+        override fun onSatelliteStatusChanged(s: GnssStatus) { Status.satellites = (0 until s.satelliteCount).count { s.getCn0DbHz(it) > 0 } }
+    }
+
     /** Paras tuore paikka jää voimaan: epätarkka verkkopaikka ei korvaa tarkkaa GPS-paikkaa. */
     private fun take(l: Location) {
         if (l.hasSpeed() && l.accuracy <= 30 && age(l) < 5000) turn.speed(l.speed, SystemClock.elapsedRealtime())
@@ -101,6 +107,7 @@ class SendService : Service() {
         val locations = getSystemService(LocationManager::class.java)
         Status.gpsOn = locations.isLocationEnabled
         listen(locations)
+        runCatching { locations.registerGnssStatusCallback(mainExecutor, satellites) }
 
         if (belt != null) heart = Heart(this, belt.first, { watchSteps = it }) { beat = it }.also { it.connect() }
         network = Network(this)
@@ -131,13 +138,14 @@ class SendService : Service() {
         for (p in PROVIDERS) runCatching {
             if (!locations.hasProvider(p)) return@runCatching
             locations.getLastKnownLocation(p)?.takeIf { age(it) < Fixes.FRESH_MS }?.let(::take)
+            // Sama kuuntelija samaan lähteeseen korvaa vanhan pyynnön, joten GPS-haku ei ala alusta.
             locations.requestLocationUpdates(p, request, mainExecutor, listener)
         }
     }
 
     /**
      * Puhelin voi lakata antamasta paikkoja, vaikka lupa on voimassa. Silloin paikkaa kysytään itse puolen minuutin välein,
-     * ja kuuntelu aloitetaan alusta harvemmin: liian tiheä aloitus estäisi GPS:ää löytämästä satelliitteja.
+     * ja kuuntelu uusitaan harvemmin. Kuuntelua ei katkaista välissä: heikolla signaalilla GPS tarvitsee minuutteja.
      */
     @SuppressLint("MissingPermission")
     private fun wakeGps(locations: LocationManager) {
@@ -147,10 +155,12 @@ class SendService : Service() {
         askedAt = now
         if (now - listenedAt > RELISTEN_MS) mainExecutor.execute {
             if (worker == null) return@execute
-            locations.removeUpdates(listener); listen(locations)
+            listen(locations)
         }
-        for (p in PROVIDERS) runCatching {
-            if (locations.hasProvider(p)) locations.getCurrentLocation(p, null, mainExecutor) { found -> found?.let(::take) }
+        // Ilman tarkkaa pyyntöä puhelin voi tyytyä tukiaseman paikkaan.
+        val request = LocationRequest.Builder(0).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).setDurationMillis(ASK_MS).build()
+        for (p in PROVIDERS - LocationManager.PASSIVE_PROVIDER) runCatching {
+            if (locations.hasProvider(p)) locations.getCurrentLocation(p, request, null, mainExecutor) { found -> found?.let(::take) }
         }
     }
 
@@ -170,7 +180,7 @@ class SendService : Service() {
         val age = l?.let(::age) ?: Long.MAX_VALUE
         if (age > Fixes.FRESH_MS) Status.accuracy = null
         if (l != null && Fixes.usable(l.accuracy, age) && (moved || changed || now - sentAt > 30_000)) {
-            if (report(hub.post("/api/location", Messages.location(l.latitude, l.longitude, l.accuracy, l.time.takeIf { abs(now - age - it) < 60_000 }, phone, !begun)))) {
+            if (report(hub.post("/api/location", Messages.location(l.latitude, l.longitude, l.accuracy, l.time.takeIf { age < 60_000 && abs(now - age - it) < 60_000 }, phone, !begun)))) {
                 sentFix = l; sentAt = now; statusAt = now; told = phone; Status.sentAt = now; Status.phone = phone
             }
         } else if (changed || now - statusAt > 30_000) {
@@ -248,7 +258,7 @@ class SendService : Service() {
 
     private fun release() {
         if (worker == null) return
-        getSystemService(LocationManager::class.java).removeUpdates(listener)
+        getSystemService(LocationManager::class.java).run { removeUpdates(listener); unregisterGnssStatusCallback(satellites) }
         getSystemService(SensorManager::class.java).unregisterListener(compass)
         turner?.shutdownNow(); turner = null
         heart?.close(); heart = null
@@ -264,7 +274,7 @@ class SendService : Service() {
         private const val MAX_HOURS = 48
         private const val ASK_MS = 30_000L
         private const val RELISTEN_MS = 2 * 60_000L
-        private val PROVIDERS = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        private val PROVIDERS = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER, LocationManager.PASSIVE_PROVIDER)
         fun start(context: Context) { context.startForegroundService(Intent(context, SendService::class.java)) }
         /** `tell` = palvelin poistaa tiedot ruudulta. Ei, kun palvelu vain käynnistetään uudelleen asetuksen vaihduttua. */
         fun stop(context: Context, tell: Boolean = true) {

@@ -2,7 +2,7 @@
 
 Syke ja askeleet näkyvät nopeuden vieressä: oikeassa yläkulmassa, tai oikeassa alakulmassa, kun subigoal tai subathon on käynnissä. Lukema näkyy vain, kun dataa tulee.
 
-> **Testaamatta oikealla kellolla.** Vastaanotto on testattu keinotekoisella datalla. Kokeile ennen striimiä.
+> **Tila:** syke on kokeiltu Denver SWC-187 -kellolla (Da Fit) StriimiLeiskan Android-sovelluksessa. Muut kellot, sykevyöt ja reitit A–C on testattu vain keinotekoisella datalla. Kokeile omasi ennen striimiä.
 
 ## Mitä tarvitset?
 
@@ -12,7 +12,7 @@ Syke ja askeleet näkyvät nopeuden vieressä: oikeassa yläkulmassa, tai oikeas
 | iPhone ja kello, joka tallentaa Apple Healthiin (esim. Apple Watch, Garmin) | Reitti A, sovellus 6,99 € kerran | Reitti C |
 | Sykevyö tai kello, joka lähettää sykkeen Bluetoothilla | Reitti A, jos kellon sovellus tallentaa askeleet | Reitti B, ilmainen |
 
-- **Askeleet eivät päivity joka sekunti.** Androidilla väli on vähintään 15 minuuttia. iPhone päättää hetken itse, usein kun avaat lukituksen. Molemmissa sovelluksissa on **Sync Now** heti lähettämiseen.
+- **Askeleet eivät päivity joka sekunti.** StriimiLeiskan sovellus lukee ne Health Connectista kolmen minuutin välein. Life Dashboardissa väli on Androidilla vähintään 15 minuuttia. iPhone päättää hetken itse, usein kun avaat lukituksen. Life Dashboardissa on **Sync Now** heti lähettämiseen.
 - **Askeleet ovat koko päivän summa**, eivät vain striimin aikana kertyneet.
 
 ## Helpoin tapa: Android-sovellus

@@ -99,8 +99,8 @@ class MainActivity : Activity() {
             Status.net == Status.Net.BAD_KEY -> getString(R.string.bad_key)
             Status.net == Status.Net.OFFLINE -> getString(R.string.no_net)
             !Status.gpsOn -> getString(R.string.gps_off)
-            Status.accuracy == null -> getString(R.string.waiting_gps)
-            Status.accuracy!! > Fixes.MAX_ACCURACY_M -> getString(R.string.gps_rough, Status.accuracy!!)
+            Status.accuracy == null -> listOfNotNull(getString(R.string.waiting_gps), sky()).joinToString(" ")
+            Status.accuracy!! > Fixes.MAX_ACCURACY_M -> listOfNotNull(getString(R.string.gps_rough, Status.accuracy!!), sky()).joinToString(" ")
             Status.sentAt == null -> getString(R.string.gps_found)
             else -> getString(R.string.sent, DateFormat.getTimeInstance().format(Date(Status.sentAt!!)), Status.accuracy!!)
         })
@@ -170,6 +170,8 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= 33) ask += POST_NOTIFICATIONS
         requestPermissions(ask.toTypedArray(), LOCATION)
     }
+
+    private fun sky() = Status.satellites?.let { getString(R.string.satellites, it) }
 
     private fun steps() {
         if (vault.steps) { vault.steps = false; restart(); return }

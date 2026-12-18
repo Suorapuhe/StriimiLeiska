@@ -10,7 +10,7 @@ Sama ohje kuvina ja pienin askelin on nettisivulla: [asennussivu](https://suorap
 
 1. Ota Kick-tilillä käyttöön kaksivaiheinen tunnistautuminen.
 2. Avaa [kick.com/settings/developer](https://kick.com/settings/developer) ja luo sovellus. Jos se vaatii Redirect URL:n, kirjoita toistaiseksi `https://example.com`.
-3. Oikeudeksi riittää käyttäjätietojen luku (`user:read`).
+3. Oikeudeksi riittää käyttäjätietojen luku (`user:read`). Jos haluat kirjoittaa chattiin striimaajan näkymästä, valitse myös `chat:write`. Sen voi lisätä myöhemminkin.
 4. Jätä sivu auki. Tarvitset Client ID:n ja Client Secretin. Erillistä bottitiliä ei tarvita.
 
 ## 2. Vie koodi Cloudflareen
@@ -44,10 +44,11 @@ Avaa oma osoitteesi (`https://striimileiska.OMA.workers.dev`). Siellä on kaksi 
 
 Avaa osoitteesi ja paina **Kirjaudu Kickillä**. Saat omat avaimesi ja osoitteet:
 
-- **Overlay OBS:ään:** selainlähde 1920 x 1080. Jos haluat, että mikki mykistyy tauolla ja `!start` ja `!stop` toimivat, kopioi osoite kohdasta **Ohjaa OBS:ää komennoilla**: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
+- **Overlay OBS:ään:** paina Kopioi ja liitä osoite OBS:ään selainlähteeksi, koko 1920 x 1080. Vapaaehtoinen lisä: jos haluat ohjata OBS:ää komennoilla `!start`, `!stop` ja `!fix`, kopioi osoite kohdasta **Ohjaa OBS:ää komennoilla**: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
 - **Overlay puhelimeen:** sama overlay ja GPS samassa osoitteessa. Sovelluksen pitää antaa sivulle sijaintilupa.
+- **Android-sovellus:** sijainti, akku, askeleet ja syke puhelimesta. Ohje on alla.
 - **KickBot:** valinnainen. Tuo Kickin oman `/poll`-pollin ja raidit ruudulle: [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta).
-- **Striimaajan näkymä:** chat, katsojat, akku, yhteydet, napit ja kaikki komennot. Avaa puhelimessa tai toisella näytöllä.
+- **Striimaajan näkymä:** chat, katsojat, akku, yhteydet, napit ja kaikki komennot. Aukeaa vain, kun kirjaudut kanavan omistajan Kick-tunnuksilla.
 
 ## 5. Suojaa kotisi ennen ensimmäistä striimiä
 
@@ -68,8 +69,9 @@ Näin kartta suojaa lisäksi itse:
 Selain pysäyttää sijainnin, kun vaihdat sovellusta. StriimiLeiskan oma sovellus lähettää sijainnin, akun, askeleet ja sykkeen myös näyttö kiinni. Se vaatii Android 12:n.
 
 1. Lataa [StriimiLeiska.apk](https://github.com/Suorapuhe/StriimiLeiska/releases/latest/download/StriimiLeiska.apk) puhelimeen ja asenna se. Varoitus tuntemattomasta lähteestä tulee kaikista Play Kaupan ulkopuolisista sovelluksista.
-2. Kopioi asetussivulta kohta **Android-sovellus** ja paina sovelluksessa **Liitä osoite**.
+2. Avaa asetussivu puhelimen selaimessa ja paina kohdassa **Android-sovellus** **Kopioi**. Paina sovelluksessa **Liitä osoite**. Osoite kelpaa kerran ja 15 minuuttia, mutta liittäminen tehdään vain kerran.
 3. Paina **Aloita** ja salli tarkka sijainti.
+4. Kun lopetat, paina **Lopeta**. Pelkkä pyyhkäisy pois jättää lähetyksen päälle.
 
 ## iPhone tai vanhempi Android: OwnTracks
 
@@ -88,6 +90,8 @@ Jokainen kirjautunut kanava saa omat avaimet, asetukset, tason ja tiedot, eivät
 
 - **Chat ei reagoi:** paina asetussivulla **Tarkista Kick-yhteys**.
 - **"Kanava ei ole sallittujen listalla":** tarkista `ALLOWED_CHANNELS`.
+- **Chattiin ei voi kirjoittaa:** lisää Kick-sovelluksesi oikeuksiin `chat:write`, tallenna ja paina asetussivulla **Salli kirjoittaminen**.
+- **Sovellus ei löydä paikkaa:** mene ulos tai ikkunan viereen ja odota muutama minuutti. Tarkista, että sijainti on päällä ja sovelluksella on lupa tarkkaan sijaintiin. Laita puhelimen sijaintiasetuksista päälle **Googlen sijaintitarkkuus**.
 - **Avain vuoti:** paina **Vaihda kaikki avaimet**. Vanhat osoitteet lakkaavat heti.
 - **`!stop` ei lopeta lähetystä:** lähetät suoraan puhelimesta Kickiin, tai OBS-kytkentä puuttuu osoitteesta.
-- **Näkymässä lukee OBS ei vastaa:** OBS:n WebSocket-palvelin ei ole päällä, salasana on väärä tai äänilähteen nimi on eri kuin OBS:ssä. Jos lähetät puhelimen sovelluksella ilman OBS:ää, mykistä mikki siitä sovelluksesta.
+- **Näkymässä lukee OBS ei vastaa:** OBS:n WebSocket-palvelin ei ole päällä, salasana on väärä tai äänilähteen nimi on eri kuin OBS:ssä. Jos et tarvitse OBS-ohjausta, kopioi OBS:ään pelkkä overlayn osoite.

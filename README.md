@@ -10,7 +10,7 @@ Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, k�
 
 ![StriimiLeiska ruudulla: kompassi, kartta, sää, subigoal, syke ja XP](docs/kuvat/hud.webp)
 
-> **Tila:** asennus Cloudflareen, Kick-kirjautuminen ja chatin viestit on kokeiltu oikealla Kick-tilillä. Asennusnappi, Kickin oma polli ruudulla ja puhelin ulkona ovat vielä kokeilematta, ja muut osat on testattu keinotekoisella Kickillä. Mikin mykistys on testattu oikealla OBS 30.2.3:lla.
+> **Tila:** asennus Cloudflareen, Kick-kirjautuminen ja chatin viestit on kokeiltu oikealla Kick-tilillä. Overlay ja kartta on kokeiltu OBS 33:ssa Linuxissa ja syke Denver SWC-187 -kellolla. Asennusnappi, Kickin oma polli ruudulla ja pitkä striimi ulkona ovat vielä kokeilematta. Muut osat on testattu keinotekoisella Kickillä.
 
 ## Kaksi tapaa käyttää
 
@@ -33,7 +33,7 @@ Ainoa rahalahja on Kicks. Muita lahjoituspalveluja ei käytetä.
 
 ## Mitä OBS tekee ja mitä StriimiLeiska
 
-OBS tekee kaiken kuvalle ja äänelle: lähetyksen, kamerat, mikserin, melunpoiston ja tallennuksen. StriimiLeiska ei tee näitä uudelleen. Se tuo sen, mitä OBS ei tiedä: Kickin tapahtumat, kartan, sään, sykkeen, tavoitteet, äänestykset ja subathon-kellon. OBS:stä ohjataan vain sitä, mikä pitää onnistua puhelimella kesken kävelyn: lähetys päälle ja pois, mikin mykistys ja jumiin jääneen puhelimen kuvan uudelleenkäynnistys (`!fix`).
+OBS tekee kaiken kuvalle ja äänelle: lähetyksen, kamerat, mikserin, melunpoiston ja tallennuksen. StriimiLeiska ei tee näitä uudelleen. Se tuo sen, mitä OBS ei tiedä: Kickin tapahtumat, kartan, sään, sykkeen, tavoitteet, äänestykset ja subathon-kellon. Halutessasi se ohjaa OBS:stä sitä, mikä pitää onnistua puhelimella kesken kävelyn: lähetys päälle ja pois, jumiin jääneen kuvan uudelleenkäynnistys (`!fix`) ja mikki kiinni taukoruudun ajaksi. Muuten mykistä mikki striimisovelluksen omasta napista.
 
 ## Äänet
 
@@ -57,7 +57,7 @@ Ikkunaan tulostuu kolme osoitetta: OBS-lähde, esikatselu selaimeen ja ohjauspan
 
 ## Komennot
 
-Sama lista on striimaajan näkymässä kohdassa **Kaikki komennot**. Vain striimaaja ja moderaattorit voivat käyttää komentoja. `!start`, `!live`, `!brb`, `!stop`, `!mute`, `!unmute` ja `!xp` ovat vain striimaajalla: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
+Sama lista on striimaajan näkymässä kohdassa **Kaikki komennot**. Vain striimaaja ja moderaattorit voivat käyttää komentoja. `!start`, `!live`, `!brb`, `!stop` ja `!xp` ovat vain striimaajalla: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
 
 | Komento | Toiminta |
 |---|---|
@@ -67,8 +67,7 @@ Sama lista on striimaajan näkymässä kohdassa **Kaikki komennot**. Vain striim
 | `!map hide`, `!map show` | Piilottaa tai näyttää kartan. Kaupunki, sää, kompassi ja nopeus näkyvät silti, mutta kompassi ja nopeus ovat nollassa. |
 | `!vote`, `!vote 60`, `!vote stop` | 1/2-äänestys. Alkaa myös itsestään, kun kolme eri katsojaa kirjoittaa 1 tai 2 |
 | `!poll Minne? Satama, Tori` | Polli, chat vastaa A, B, C |
-| `!start`, `!live`, `!brb`, `!stop` | Aloitus, kuva auki, tauko ja lopetus. Mikki on mykkä aina, kun kuva on piilossa. |
-| `!mute`, `!unmute` | Mikki mykäksi tai auki OBS:ssä. Vaatii OBS-kytkennän. Yleensä helpompi on striimisovelluksen oma mykistys. |
+| `!start`, `!live`, `!brb`, `!stop` | Aloitus, kuva auki, tauko ja lopetus. Jos OBS-ohjaus on kytketty, lähetys alkaa ja loppuu samalla ja mikki on mykkä, kun kuva on piilossa. |
 | `!poll stop` | Lopettaa pollin |
 | `!health hide`, `!health show` | Piilottaa tai näyttää sykkeen ja askeleet |
 | `!subathon start`, `pause`, `resume`, `off`, `add 10` | Subathon-kello |
@@ -88,7 +87,7 @@ Kopioi `config.example.json` nimelle `config.json` ja käynnistä komennolla `np
 
 - `hiddenWidgets`: piilotettavat osat, esimerkiksi `["missions", "compass"]`. Nimet ovat kansioita paikassa `src/overlay/widgets`.
 - `startSeconds`, `endSeconds`: aloitus- ja lopetusruudun kesto
-- `obs`: lähetyksen ohjaus ja mykistys, katso [OHJE-STRIIMI.md](OHJE-STRIIMI.md)
+- `obs`: OBS:n ohjaus, vapaaehtoinen, katso [OHJE-STRIIMI.md](OHJE-STRIIMI.md)
 - `chatIgnore`: botit, joita ei lasketa kovimpiin chattaajiin
 - `theme`: `kyltti` (liikennekyltti, oletus), `peli` (tumma pelipaneeli) tai `yo`
 - `missions`: `command` (tehtävät näkyvät komennolla `!tasks`), `always` (aina), `subathon` (koko subathonin ajan) tai `off`
@@ -109,7 +108,7 @@ Kopioi `config.example.json` nimelle `config.json` ja käynnistä komennolla `np
 
 Taso 2 vaatii 1 000 XP:tä ja jokainen seuraava taso 500 enemmän kuin edellinen. XP säilyy striimistä toiseen, myös komennon `!newstream` jälkeen. Samat askeleet lasketaan vain kerran. Lopetusruudun XP on vain tältä striimiltä: ennen sitä kävellyt askeleet näkyvät tasossa, eivät siinä.
 
-Syke, askeleet ja nopeus ovat yhtenä boksina oikeassa alakulmassa, tai oikeassa yläkulmassa, kun subigoalia tai subathonia ei ole. Taso ja XP ovat viivana koko alareunan leveydellä. Vasemmassa yläkulmassa ovat kolme uusinta tukijaa. Nopeus lasketaan puhelimen viivästetystä sijainnista, joten piilotetulla alueella se on 0.
+Syke, askeleet ja nopeus ovat yhtenä boksina oikeassa alakulmassa, tai oikeassa yläkulmassa, kun subigoalia tai subathonia ei ole. Taso ja XP ovat viivana koko alareunan leveydellä. Vasemmassa yläkulmassa ovat kolme uusinta tukijaa. Android-sovelluksen kanssa nopeus ja suunta päivittyvät noin sekunnissa. Kun kartta on piilossa, molemmat ovat nollassa.
 
 ## Syke ja askeleet
 
@@ -137,10 +136,13 @@ Kartta on aluksi pois. Se tulee näkyviin, kun painat striimaajan näkymässä *
 
 - Piilotetulla alueella koordinaatteja, reittiä ja nopeutta ei lähetetä overlayhin lainkaan. Kartta katoaa.
 - Striimin lähtöpaikka (koti, hotelli) piilotetaan itsestään, vaikka et olisi lisännyt sitä. Säde on valittavissa: kaupunki 400 m, haja-asutus 3 km.
-- Striimaajan näkymän napit **Kaupunki, 500 m** ja **Haja-asutus, 3 km** piilottavat nykyisen paikan heti ja poistavat jo näkyneen reitin sieltä.
+- Striimaajan näkymän napit **Kaupunki 500 m** ja **Haja-asutus 3 km** piilottavat nykyisen paikan heti ja poistavat jo näkyneen reitin sieltä.
 - Alueen keskipiste siirretään satunnaisesti, joten kotia ei voi laskea kohdasta, jossa kartta katoaa.
 - Kompassi ja nopeus näkyvät aina, mutta piilotetulla alueella molemmat ovat nollassa. Käännöksistä ja nopeudesta voisi muuten laskea reitin ovelle.
 - Kartta näkyy oletuksena 120 sekunnin viiveellä. Kaupunki ja sää tulevat heti, joten katsojat näkevät, milloin vaihdat kaupunkia.
+- Kartta tarvitsee vähintään 200 metrin tarkkuuden. Epätarkempi paikka kelpaa vain kaupunkiin ja säähän.
+- Jos GPS katkeaa, kartta jää viimeiseen paikkaan enintään 2 tunniksi. Jos puhelimelta ei kuulu mitään, kartta poistuu 30 minuutissa.
+- Sovelluksen **Lopeta** ja striimaajan näkymän **Lopeta keräys** poistavat kaikki tiedot ruudulta heti. Jos pakotat sovelluksen kiinni painamatta Lopeta, kartta voi näkyä vielä 30 minuuttia.
 
 **Mitä se ei voi estää**
 

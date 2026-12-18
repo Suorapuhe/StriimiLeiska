@@ -2,7 +2,8 @@ package app.striimileiska
 
 /** Mikä paikka kelpaa. Erillään palvelusta, jotta säännöt voi testata ilman puhelinta. */
 object Fixes {
-    const val FRESH_MS = 60_000L
+    /** Paikallaan oleva puhelin voi antaa uuden paikan vasta minuuttien päästä. Tarkempi ja uudempi korvaa vanhan heti. */
+    const val FRESH_MS = 5 * 60_000L
     /** Sama raja kuin palvelimella: epätarkempi paikka veisi kartan väärään kaupunginosaan. */
     const val MAX_ACCURACY_M = 200
 
