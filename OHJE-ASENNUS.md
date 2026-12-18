@@ -92,7 +92,7 @@ Jokainen kirjautunut kanava saa omat avaimet, asetukset, tason ja tiedot, eivät
 - **Chat ei reagoi:** paina asetussivulla **Tarkista Kick-yhteys**.
 - **"Kanava ei ole sallittujen listalla":** tarkista `ALLOWED_CHANNELS`.
 - **Chattiin ei voi kirjoittaa:** lisää Kick-sovelluksesi oikeuksiin `chat:write`, tallenna ja paina asetussivulla **Salli kirjoittaminen**.
-- **Kaupunki näkyy mutta kartta ei:** katso striimaajan näkymän ruutua **Kartta**. Jos siinä lukee "Paina Näytä kartta", lähtöpaikka on piilotettu itsestään: paina nappia **Näytä kartta**. Jos paikka on liian epätarkka, mene ulos tai ikkunan viereen.
+- **Kaupunki näkyy mutta kartta ei:** katso striimaajan näkymän ruutua **Kartta**. Jos siinä lukee "Paina Näytä kartta", lähtöpaikka on piilotettu itsestään: paina nappia **Näytä kartta**. Jos siinä lukee "Viive, vielä 90 s", olet laittanut kartalle viiveen: muuta **Viive sekunteina** asetussivulla arvoon 0. Jos siinä lukee "Lopetusruutu päällä", paina **Live**.
 - **Sovellus ei löydä paikkaa:** mene ulos tai ikkunan viereen ja odota muutama minuutti. Tarkista, että sijainti on päällä ja sovelluksella on lupa tarkkaan sijaintiin. Laita puhelimen sijaintiasetuksista päälle **Googlen sijaintitarkkuus**.
 - **Avain vuoti:** paina **Vaihda kaikki avaimet**. Vanhat osoitteet lakkaavat heti.
 - **`!stop` ei lopeta lähetystä:** lähetät suoraan puhelimesta Kickiin, tai OBS-kytkentä puuttuu osoitteesta.

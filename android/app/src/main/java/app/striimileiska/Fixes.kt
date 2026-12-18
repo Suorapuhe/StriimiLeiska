@@ -12,6 +12,10 @@ object Fixes {
     /** Ei kelpaa kartalle, mutta kertoo oikean kaupungin. Sama raja kuin palvelimella. */
     fun rough(accuracy: Float, ageMs: Long) = accuracy > MAX_ACCURACY_M && accuracy <= 5000 && ageMs < FRESH_MS
 
+    /** Lähteekö paikka heti: käynnistyksen ensimmäinen tarkka paikka, ensimmäinen arvio tai puolet tarkempi arvio. */
+    fun first(exactSent: Boolean, bestRough: Float?, accuracy: Float, ageMs: Long) =
+        !exactSent && (usable(accuracy, ageMs) || (rough(accuracy, ageMs) && (bestRough == null || accuracy <= bestRough / 2)))
+
     /** Saako uusi paikka korvata vanhan. Karkea tukiasemapaikka ei koskaan syrjäytä käyttökelpoista. */
     fun replaces(oldAccuracy: Float, oldAgeMs: Long, accuracy: Float): Boolean {
         if (!usable(oldAccuracy, oldAgeMs)) return accuracy <= MAX_ACCURACY_M || oldAgeMs >= FRESH_MS || oldAccuracy > MAX_ACCURACY_M

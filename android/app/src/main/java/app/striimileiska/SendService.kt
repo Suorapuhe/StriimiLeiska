@@ -38,9 +38,13 @@ class SendService : Service() {
     private var heart: Heart? = null
     @Volatile private var fix: Location? = null
     @Volatile private var beat: Int? = null
-    private var sentFix: Location? = null
+    @Volatile private var sentFix: Location? = null
     private var sentAt = 0L
     private var askedAt = 0L
+    /** Tarkin tässä käynnistyksessä lähetetty karkea paikka, metreinä */
+    @Volatile private var nearSent: Float? = null
+    /** Lähettää heti odottamatta seuraavaa kierrosta */
+    @Volatile private var sendNow: (() -> Unit)? = null
     /** Palvelin on kuitannut aloituksen. Vasta sen jälkeen se voi myös lopettaa. */
     @Volatile private var begun = false
     private var run = 0L
@@ -80,6 +84,8 @@ class SendService : Service() {
         val old = fix
         if (old != null && !Fixes.replaces(old.accuracy, age(old), l.accuracy)) return
         fix = l; Status.accuracy = l.accuracy.toInt()
+        // Ensimmäinen paikka ja selvästi tarkempi arvio lähtevät heti, jotta kartta ei odota kierrosta.
+        if (Fixes.first(sentFix != null, nearSent, l.accuracy, age(l))) sendNow?.invoke()
     }
     /** Ikä puhelimen käyntiajasta, joten väärässä oleva kello ei hylkää paikkaa. */
     private fun age(l: Location) = (SystemClock.elapsedRealtimeNanos() - l.elapsedRealtimeNanos) / 1_000_000
@@ -97,7 +103,7 @@ class SendService : Service() {
 
     @SuppressLint("MissingPermission") // tarkistettu yllä
     private fun begin(address: Address) {
-        run = System.currentTimeMillis(); begun = false; sentFix = null; sentAt = 0; statusAt = 0; told = null; stepsAt = 0; watchSent = null; watchAt = 0; fix = null; beat = null
+        run = System.currentTimeMillis(); begun = false; sentFix = null; nearSent = null; askedAt = 0; sentAt = 0; statusAt = 0; told = null; stepsAt = 0; watchSent = null; watchAt = 0; fix = null; beat = null
         val vault = Vault(this)
         val belt = vault.heart?.takeIf { checkSelfPermission(BLUETOOTH_CONNECT) == PERMISSION_GRANTED }
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or if (belt != null) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
@@ -114,9 +120,11 @@ class SendService : Service() {
         val hub = Hub(address).also { this.hub = it }
         watchTurns(hub)
         val steps = if (vault.steps && Steps.available(this)) Steps(this) else null
+        // Poikkeus lopettaisi ajastuksen kokonaan, joten yksi epäonnistunut kierros ohitetaan.
+        val step = Runnable { runCatching { Status.gpsOn = locations.isLocationEnabled; wakeGps(locations); round(hub, steps) } }
         worker = Executors.newSingleThreadScheduledExecutor().also {
-            // Poikkeus lopettaisi ajastuksen kokonaan, joten yksi epäonnistunut kierros ohitetaan.
-            it.scheduleWithFixedDelay({ runCatching { Status.gpsOn = locations.isLocationEnabled; wakeGps(locations); round(hub, steps) } }, 0, 5, TimeUnit.SECONDS)
+            it.scheduleWithFixedDelay(step, 0, 5, TimeUnit.SECONDS)
+            sendNow = { runCatching { it.execute(step) } }
         }
     }
 
@@ -151,7 +159,7 @@ class SendService : Service() {
     private fun wakeGps(locations: LocationManager) {
         val now = SystemClock.elapsedRealtime()
         val l = fix
-        if (!Status.gpsOn || (l != null && l.accuracy <= Fixes.MAX_ACCURACY_M && age(l) < ASK_MS) || now - askedAt < ASK_MS || now - listenedAt < ASK_MS) return
+        if (!Status.gpsOn || (l != null && l.accuracy <= Fixes.MAX_ACCURACY_M && age(l) < ASK_MS) || (askedAt != 0L && now - askedAt < ASK_MS) || now - listenedAt < (if (l == null && askedAt == 0L) 3000 else ASK_MS)) return
         askedAt = now
         if (now - listenedAt > RELISTEN_MS) mainExecutor.execute {
             if (worker == null) return@execute
@@ -179,14 +187,14 @@ class SendService : Service() {
         val changed = phone.charging != told?.charging || phone.net != told?.net
         val age = l?.let(::age) ?: Long.MAX_VALUE
         if (age > Fixes.FRESH_MS) Status.accuracy = null
+        val near = l?.takeIf { Fixes.rough(it.accuracy, age) }?.let { Messages.Near(it.latitude, it.longitude, it.accuracy) }
         if (l != null && Fixes.usable(l.accuracy, age) && (moved || changed || now - sentAt > 30_000)) {
             if (report(hub.post("/api/location", Messages.location(l.latitude, l.longitude, l.accuracy, l.time.takeIf { age < 60_000 && abs(now - age - it) < 60_000 }, phone, !begun)))) {
                 sentFix = l; sentAt = now; statusAt = now; told = phone; Status.sentAt = now; Status.phone = phone
             }
-        } else if (changed || now - statusAt > 30_000) {
+        } else if (changed || now - statusAt > 30_000 || (near != null && Fixes.first(sentFix != null, nearSent, near.accuracy, age))) {
             // Sisällä GPS voi puuttua. Laturi ja yhteys lähtevät silti, ja laturin muutos heti.
-            val near = l?.takeIf { Fixes.rough(it.accuracy, age) }?.let { Messages.Near(it.latitude, it.longitude, it.accuracy) }
-            if (report(hub.post("/api/location", Messages.status(phone, if (l != null && Fixes.usable(l.accuracy, age)) null else Fixes.reason(Status.gpsOn, saver(), l?.accuracy, age), l?.accuracy?.takeIf { age < Fixes.FRESH_MS }, !begun, near)))) { statusAt = now; told = phone; Status.phone = phone }
+            if (report(hub.post("/api/location", Messages.status(phone, if (l != null && Fixes.usable(l.accuracy, age)) null else Fixes.reason(Status.gpsOn, saver(), l?.accuracy, age), l?.accuracy?.takeIf { age < Fixes.FRESH_MS }, !begun, near)))) { if (near != null) nearSent = minOf(nearSent ?: near.accuracy, near.accuracy); statusAt = now; told = phone; Status.phone = phone }
         }
         if (!begun) return
         beat?.let { beat = null; report(hub.post("/api/health", Messages.heart(it))) }
@@ -263,6 +271,7 @@ class SendService : Service() {
         turner?.shutdownNow(); turner = null
         heart?.close(); heart = null
         network?.close(); network = null
+        sendNow = null
         worker?.shutdownNow(); worker = null
         wake?.let { if (it.isHeld) it.release() }; wake = null
         Status.running = false

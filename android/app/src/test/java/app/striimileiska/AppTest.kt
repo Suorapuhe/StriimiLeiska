@@ -90,4 +90,9 @@ class AppTest {
         var n = 0; for (i in 0 until 86_400 * 5) { t.sensor(up(i * 20.0)); if (t.due(10_000L + i * 200) != null) n++ }
         assertEquals(true, n in 20_000..36_000)
     }
+
+    @Test fun firstFixLeavesAtOnce() {
+        assertEquals(listOf(true, true, true, true), listOf(Fixes.first(false, null, 600f, 0), Fixes.first(false, 600f, 20f, 0), Fixes.first(false, null, 20f, 0), Fixes.first(false, 3000f, 600f, 0)))
+        assertEquals(listOf(false, false, false, false), listOf(Fixes.first(false, 600f, 500f, 0), Fixes.first(true, 600f, 20f, 0), Fixes.first(true, null, 600f, 0), Fixes.first(false, null, 9000f, 0)))
+    }
 }

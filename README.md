@@ -141,7 +141,7 @@ Kartta on aluksi pois. Se tulee näkyviin, kun painat striimaajan näkymässä *
 - Alueen keskipiste siirretään satunnaisesti, joten kotia ei voi laskea kohdasta, jossa kartta katoaa.
 - Kompassi ja nopeus näkyvät aina, mutta piilotetulla alueella molemmat ovat nollassa. Käännöksistä ja nopeudesta voisi muuten laskea reitin ovelle.
 - **Kartassa ei ole oletuksena viivettä.** Katsojat näkevät tarkan paikkasi heti, joten joku voi tulla luoksesi kesken striimin. Voit itse laittaa viiveen asetussivun kohdasta **Viive sekunteina**. Esimerkiksi 120 näyttää, missä olit kaksi minuuttia sitten. Kaupunki ja sää tulevat aina heti.
-- Kartta tarvitsee vähintään 200 metrin tarkkuuden. Epätarkempi paikka kelpaa vain kaupunkiin ja säähän.
+- Kun viive on 0, kartta alkaa heti karkeasta arviosta (enintään 1 km) ja tarkentuu, kun GPS löytyy. Arviota ei näytetä, jos suojattu alue osuu sen säteelle tai lähtöpaikan piilotus on voimassa. Reittiin ja matkaan kelpaa vain vähintään 200 metrin tarkkuus.
 - Jos GPS katkeaa, kartta jää viimeiseen paikkaan enintään 2 tunniksi. Jos puhelimelta ei kuulu mitään, kartta poistuu 30 minuutissa.
 - Sovelluksen **Lopeta** ja striimaajan näkymän **Lopeta keräys** poistavat kaikki tiedot ruudulta heti. Jos pakotat sovelluksen kiinni painamatta Lopeta, kartta voi näkyä vielä 30 minuuttia.
 

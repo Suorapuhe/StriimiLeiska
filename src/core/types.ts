@@ -108,8 +108,10 @@ export interface Dashboard {
   chat: ChatLine[];
   /** Kaikki tehtävät, myös silloin kun lista ei näy katsojille */
   missions: PublicState['missions'];
-  /** start = lähtö- tai lopetuspaikka piilotettiin itsestään. soon = puhelin on suojan ulkopuolella, mutta viive ei ole vielä kulunut, joten katsojat eivät näe karttaa */
-  location: 'off' | 'hidden' | 'nosignal' | 'private' | 'start' | 'soon' | 'visible' | 'last';
+  /** start = lähtö- tai lopetuspaikka piilotettiin itsestään. rough = arvio, kunnes GPS löytyy. end = lopetusruutu on päällä. soon = puhelin on suojan ulkopuolella, mutta viive ei ole vielä kulunut, joten katsojat eivät näe karttaa */
+  location: 'off' | 'hidden' | 'nosignal' | 'private' | 'start' | 'soon' | 'visible' | 'last' | 'rough' | 'end';
+  /** Valittua viivettä jäljellä ennen kartan tuloa, sekunteina */
+  mapWait: number;
   /** false = striimaaja on lopettanut puhelimen ja kellon tietojen keräyksen */
   collecting: boolean;
   /** Jokin auki oleva overlay ei pysty piirtämään karttaa */

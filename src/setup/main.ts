@@ -108,7 +108,7 @@ function settings(c: Config) {
     el('p', '', 'Suojatun alueen sisällä karttaa ei näytetä. Suojat ovat vapaaehtoisia, mutta kodin lisäämistä suositellaan: muuten kartta voi näyttää katsojille, missä asut. Ilman suojia kartta avataan striimaajan näkymästä napilla Näytä kartta. Käytä kaupungissa vähintään 300 metrin ja haja-asutusalueella vähintään 3000 metrin sädettä.'),
     zones, el('div', 'line', here, button('Lisää käsin', () => addZone(), 'quiet')),
     field('Piilota striimin lähtöpaikka', start, 'Suojaa hotellin ja muun majoituksen, jota et ole lisännyt. Valitse haja-asutus, jos talosi on ainoita lähimailla. Kartta tulee näkyviin, kun lähdet alueelta tai painat Näytä kartta. Pois päältä = kartta näkyy heti myös lähtöpaikalla. Kaupungin nimi ja sää näkyvät aina.'),
-    field('Viive sekunteina', delay, '0 = kartta näyttää paikkasi heti, joten joku voi tulla luoksesi kesken striimin. Esimerkiksi 120 näyttää, missä olit kaksi minuuttia sitten. Kaupunki ja sää tulevat aina heti.'),
+    field('Viive sekunteina', delay, 'Laita 0, jos et halua viivettä. 0 = kartta näyttää paikkasi heti, joten joku voi tulla luoksesi kesken striimin. Esimerkiksi 120 näyttää, missä olit kaksi minuuttia sitten. Kaupunki ja sää tulevat aina heti.'),
     el('h2', '', 'Tavoitteet'),
     field('Subigoalit', goals, 'Yksi riville: määrä ja nimi, esimerkiksi "100 Avantouinti". Tyhjä = ei subigoalia.'),
     field('Uusi tukija näkyy yläkulmassa, sekuntia', feedTime, 'Subit, lahjoitetut subit ja Kicksit. 0 = näkyy, kunnes uudempi tulee tilalle.'),

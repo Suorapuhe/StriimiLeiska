@@ -64,6 +64,8 @@ const NEW_START_MS = 2 * 3600_000;
 const FRESH_MS = 10 * 60_000;
 /** Kartalle kelpaava tarkkuus, ja kaupunkiin ja säähän riittävä tarkkuus */
 const MAX_ACCURACY_M = 200, MAX_ROUGH_M = 5000;
+/** Tätä karkeampi arvio olisi kartalla väärässä kaupunginosassa */
+const MAX_GUESS_M = 1000;
 /** Testinapin keksitty kävely Senaatintorilla. Ei koskaan striimaajan oma paikka. */
 const DEMO_WALK: Point[] = [[24.9507, 60.1693], [24.9511, 60.1697], [24.9515, 60.1701], [24.9523, 60.1702], [24.9531, 60.1702], [24.9537, 60.1698], [24.9536, 60.1693], [24.9528, 60.1691], [24.9520, 60.1690]];
 const DEMO_STEP_MS = 3000;
@@ -85,7 +87,9 @@ export class LocationGate {
   /** Milloin `area` saatiin, ja oliko kartta silloin piilossa */
   private areaAt = 0;
   private areaHidden = false;
-  /** Uusin paikka kaupunkia ja säätä varten ilman viivettä. Voi olla epätarkka, joten ei koskaan kartalle. */
+  /** Arvio paikasta (Wi-Fi, tukiasema), kunnes GPS löytyy. Vain kun viive on 0. Ei reittiin, matkaan eikä talteen. */
+  private guess: { point: Point; at: number } | null = null;
+  /** Uusin paikka kaupunkia ja säätä varten ilman viivettä. Ei koskaan kartalle. */
   private city: Point | null = null;
   private heading = 0;
   private track: { point: Point; at: number }[] = [];
@@ -127,7 +131,7 @@ export class LocationGate {
     this.cut();
   }
 
-  private cut() { this.current = null; this.save.here = undefined; this.broken = true; this.track = []; this.kmh = 0; }
+  private cut() { this.current = this.guess = null; this.save.here = undefined; this.broken = true; this.track = []; this.kmh = 0; }
 
   /** Nopeus pelkkänä lukuna samoista viivästetyistä pisteistä kuin kartta. Piilossa ja yksityisyysalueella null. */
   speedKmh(now: number): number | null {
@@ -155,9 +159,9 @@ export class LocationGate {
    * Alueen keskipistettä siirretään satunnaisesti ja sädettä kasvatetaan saman verran.
    * Oikea alue peittyy aina kokonaan, mutta reitin katkeamiskohdista ei voi laskea kodin paikkaa.
    */
-  isPrivate(p: Point): boolean {
-    return this.cfg.privacyZones.some((z, i) => inZone([z.lon, z.lat], z.radiusM, this.save.seeds[i] ?? [0, 0], p))
-      || (this.save.safe ?? []).some((z) => inZone(z.point, z.radiusM, z.seed, p));
+  isPrivate(p: Point, margin = 0): boolean {
+    return this.cfg.privacyZones.some((z, i) => inZone([z.lon, z.lat], z.radiusM, this.save.seeds[i] ?? [0, 0], p, margin))
+      || (this.save.safe ?? []).some((z) => inZone(z.point, z.radiusM, z.seed, p, margin));
   }
 
   get safePlaces() { return (this.save.safe ?? []).filter((z) => !z.auto).length; }
@@ -177,7 +181,7 @@ export class LocationGate {
     if (this.save.hidden) this.setHidden(false);
     if (!here) return true;
     this.save.shownAt = now; this.save.hideNext = false;
-    const p = this.raw?.point;
+    const p = this.raw && now - this.raw.at <= FRESH_MS ? this.raw.point : undefined;
     this.save.showNext = p ? undefined : now;
     if (!p) return true;
     const places = this.save.safe?.length;
@@ -185,7 +189,7 @@ export class LocationGate {
     if (this.isPrivate(p)) this.drop((z) => inZone(z.point, z.radiusM, z.seed, p, z.auto ? JITTER_M : 0) || distanceM(z.point, p) <= JITTER_M, now);
     // Viiveen jo odottanut paikka näkyy heti. Piilossa tai suojassa ollut kelpaa vain, jos puhelin on yhä samassa kohdassa.
     const secret = this.areaHidden || places !== this.save.safe?.length;
-    if (!this.current && this.area && now - this.raw!.at <= FRESH_MS && (!secret || distanceM(this.area, p) <= SAME_PLACE_M)) this.release(this.area, this.areaAt, now);
+    if (!this.current && this.area && (!secret || distanceM(this.area, p) <= SAME_PLACE_M)) this.release(this.area, this.areaAt, now);
     return !this.isPrivate(p);
   }
 
@@ -235,13 +239,19 @@ export class LocationGate {
   }
 
   /** Striimaajalle kerrottava tila. Ei sisällä koordinaatteja. */
-  status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'start' | 'soon' | 'visible' | 'last' {
+  status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'start' | 'soon' | 'visible' | 'last' | 'rough' | 'end' {
     if (!this.enabled) return 'off';
     if (this.save.hidden) return 'hidden';
-    if (!this.raw || now - this.raw.at > FRESH_MS) return this.current ? 'last' : 'nosignal';
+    if (this.frozen) return 'end';
+    if (!this.raw || now - this.raw.at > FRESH_MS) return this.current ? 'last' : this.guess ? 'rough' : 'nosignal';
     const p = this.raw.point;
     if (this.isPrivate(p)) return this.cfg.privacyZones.some((z, i) => inZone([z.lon, z.lat], z.radiusM, this.save.seeds[i] ?? [0, 0], p)) || this.save.safe?.some((z) => !z.auto && inZone(z.point, z.radiusM, z.seed, p)) ? 'private' : 'start';
     return this.current ? 'visible' : 'soon';
+  }
+  /** Montako sekuntia valittua viivettä on jäljellä, ennen kuin ensimmäinen paikka tulee kartalle */
+  waitSeconds(now: number) {
+    const next = this.pending.find((p) => !p.area);
+    return next ? Math.max(0, Math.ceil((next.at + this.cfg.delaySeconds * 1000 - now) / 1000)) : this.cfg.delaySeconds;
   }
   /** Vain sää- ja paikannimipalvelulle, joka pyöristää tämän noin kilometriin. */
   get areaPoint() { return this.city; }
@@ -311,12 +321,25 @@ export class LocationGate {
     // Viive lasketaan hubin kellosta. Puhelimen väärä kello ei saa ohittaa viivettä.
     this.pending.push({ point: [lon, lat], at: now, ...(this.save.hidden ? { area: true } : {}) });
     if (this.pending.length > 5000) this.pending.shift();
+    if (!this.cfg.delaySeconds) this.flush(now);
   }
 
-  /** Epätarkka paikka esimerkiksi sisällä: vain kaupunkia ja säätä varten. */
-  nearby(lat: number, lon: number, now: number) {
+  /** Epätarkka paikka esimerkiksi sisällä: kaupunkiin ja säähän, ja kartan alkuun arvioksi, kunnes tarkka paikka löytyy. */
+  nearby(lat: number, lon: number, now: number, accuracy = Infinity) {
     if (this.raw && now - this.raw.at <= FRESH_MS) return; // tarkka paikka on parempi
     this.city = [lon, lat];
+    this.guess = null;
+    if (this.cfg.delaySeconds || accuracy > MAX_GUESS_M || this.current || !this.enabled || this.save.hidden || this.frozen) return;
+    // Arvio ei saa paljastaa paikkaa, jonka lähtöpaikan piilotus peittäisi heti tarkan paikan löydyttyä.
+    const asked = this.save.showNext !== undefined && now - this.save.showNext <= FRESH_MS;
+    if (this.cfg.startZoneM && !asked && now - (this.save.shownAt ?? -Infinity) >= SHOWN_MS) return;
+    // Oikea paikka voi olla suojatulla alueella, jos alue osuu arvion säteelle.
+    if (this.isPrivate(this.city, accuracy)) return;
+    this.guess = { point: this.rounded(this.city), at: now };
+  }
+  private rounded(p: Point): Point {
+    const f = 10 ** this.cfg.decimals;
+    return [Math.round(p[0] * f) / f, Math.round(p[1] * f) / f];
   }
 
   tick(now: number) {
@@ -326,9 +349,14 @@ export class LocationGate {
     }
     // Näin pitkän tauon jälkeen striimi on yleensä ohi, ja seuraava paikka on uusi lähtöpaikka.
     if (this.current && this.expired(now)) this.cut();
+    if (this.guess && now - this.guess.at > FRESH_MS) this.guess = null;
     if (this.save.lastAt && now - this.save.lastAt > ROUTE_TTL_MS && this.save.route.length) this.reset();
     if (this.save.safe?.some((z) => z.auto && now - z.at > SAFE_AUTO_TTL_MS)) this.save.safe = this.save.safe.filter((z) => !z.auto || now - z.at <= SAFE_AUTO_TTL_MS);
     if (this.save.past?.some((z) => now - z.at > SAFE_AUTO_TTL_MS)) this.save.past = this.save.past.filter((z) => now - z.at <= SAFE_AUTO_TTL_MS);
+    this.flush(now);
+  }
+
+  private flush(now: number) {
     const limit = now - this.cfg.delaySeconds * 1000;
     while (this.pending[0] && this.pending[0].at <= limit) { const p = this.pending.shift()!; if (p.area) { this.area = p.point; this.areaAt = p.at; this.areaHidden = true; } else this.release(p.point, p.at, now); }
   }
@@ -337,8 +365,8 @@ export class LocationGate {
     this.area = raw; this.areaAt = at; this.areaHidden = false;
     if (!this.enabled || this.frozen || this.isPrivate(raw)) return this.cut();
     this.measure(raw, at);
-    const f = 10 ** this.cfg.decimals;
-    const p: Point = [Math.round(raw[0] * f) / f, Math.round(raw[1] * f) / f];
+    const p = this.rounded(raw);
+    this.guess = null;
     this.save.lastAt = now;
     if (this.current) {
       const d = distanceM(this.current, p);
@@ -372,7 +400,7 @@ export class LocationGate {
     if (this.demo && !this.save.hidden) return { position: this.demoMap(), route: [DEMO_WALK.slice(0, this.demo.step + 1)], pins: [] };
     if (!this.enabled || this.save.hidden) return { position: null, route: [], pins: [] };
     return {
-      position: this.current && { point: this.current, heading: this.heading },
+      position: this.current ? { point: this.current, heading: this.heading } : this.guess && { point: this.guess.point, heading: 0 },
       route: this.save.route,
       pins: this.save.pins,
     };
@@ -398,7 +426,7 @@ export function parsePhone(body: unknown, now: number) {
 /** Liian epätarkka kartalle, mutta kertoo oikean kaupungin. */
 export function parseArea(body: unknown, now: number) {
   const b = fix(body, now);
-  return b && b.acc > MAX_ACCURACY_M && b.acc <= MAX_ROUGH_M ? { lat: b.lat, lon: b.lon } : null;
+  return b && b.acc > MAX_ACCURACY_M && b.acc <= MAX_ROUGH_M ? { lat: b.lat, lon: b.lon, acc: b.acc } : null;
 }
 
 function fix(body: unknown, now: number) {
