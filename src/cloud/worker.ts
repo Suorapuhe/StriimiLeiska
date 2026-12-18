@@ -88,7 +88,7 @@ app.post('/api/me/rotate', async (c) => {
 app.post('/api/me/subscribe', async (c) => {
   const s = session(c), stub = s && channel(c.env, s[1]!);
   if (!stub || !(await stub.info(s[2]!))) return c.text('Kirjaudu uudelleen', 401);
-  try { return c.json({ failed: await stub.kickSubscribe() }); } catch (e) { return c.json({ error: (e as Error).message }, 502); }
+  try { return c.json(await stub.kickSubscribe()); } catch (e) { return c.json({ error: (e as Error).message }, 502); }
 });
 app.post('/api/me/logout', async (c) => {
   const s = session(c);

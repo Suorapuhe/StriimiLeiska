@@ -137,10 +137,10 @@ export class Channel extends DurableObject<Env> {
   }
 
   /* ---- Kick ---- */
-  async kickSubscribe(): Promise<string[]> {
+  async kickSubscribe(): Promise<{ failed: string[]; lastAt: number | null }> {
     const failed = await kickFor(this.env).subscribe(this.owner!.id);
     if (!failed.length) await this.ctx.storage.put('subscribedAt', Date.now());
-    return failed;
+    return { failed, lastAt: this.kick.lastAt };
   }
   /** Worker on tarkistanut allekirjoituksen ennen tätä. */
   async kickEvent(k: KickEvent) {

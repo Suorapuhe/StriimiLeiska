@@ -144,7 +144,7 @@ function chat() {
   const list = $('chat');
   // Jos luet vanhoja viestejä, lista ei hyppää alas.
   const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
-  list.replaceChildren(...lines.map((l) => el('li', l.role, el('b', '', l.name), ` ${l.text}`)));
+  list.replaceChildren(...lines.map((l) => el('li', l.role, el('b', '', l.name), ` ${l.text}`, ...(l.reply ? [el('small', '', l.reply)] : []))));
   shownChat = last;
   if (atEnd) list.scrollTop = list.scrollHeight;
 }

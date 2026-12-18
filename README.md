@@ -8,7 +8,7 @@ Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, k�
 
 ![StriimiLeiska ruudulla: kompassi, kartta, sää, subigoal, syke ja XP](docs/kuvat/hud.webp)
 
-> **Tila:** Kick-kirjautuminen, webhookit, sijainti, paikka ja sää on rakennettu ja testattu keinotekoisella Kickillä. Oikealla Kick-tilillä, oikealla KickBotilla tai asennusnapilla niitä ei ole vielä ajettu. Mikin mykistys on testattu oikealla OBS 30.2.3:lla.
+> **Tila:** asennus Cloudflareen, Kick-kirjautuminen ja chatin viestit on kokeiltu oikealla Kick-tilillä. Asennusnappi, Kickin oma polli ruudulla ja puhelin ulkona ovat vielä kokeilematta, ja muut osat on testattu keinotekoisella Kickillä. Mikin mykistys on testattu oikealla OBS 30.2.3:lla.
 
 ## Kaksi tapaa käyttää
 
@@ -22,7 +22,7 @@ Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, k�
 | Tieto | Lähde | Hinta |
 |---|---|---|
 | Chat, seuraajat, subit, lahjasubit, Kicksit, katsojat | Kickin virallinen rajapinta | ilmainen |
-| Kickin oma `/poll` ja raidit | KickBotin ilmainen widget, [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta) | ilmainen, valinnainen |
+| Kickin oma `/poll` ja raidit | KickBotin valmis ilmainen widget, [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta) | ilmainen, valinnainen |
 | Kartta | OpenFreeMap ja OpenStreetMap | ilmainen |
 | Kaupunki ja sää | Nominatim ja Open-Meteo | ilmainen, ei-kaupalliseen käyttöön |
 | Sijainti, akku, askeleet ja syke | oma puhelin ja kello | ilmainen |
@@ -64,7 +64,7 @@ Sama lista on striimaajan näkymässä kohdassa **Kaikki komennot**. Vain striim
 | `!goal1done`, `!goal1undo`, `!goal1remove` | Merkitsee tehdyksi (+250 XP), peruu (ottaa XP:n pois) tai poistaa |
 | `!map hide`, `!map show` | Piilottaa tai näyttää kartan. Kaupunki, sää, kompassi ja nopeus näkyvät silti, mutta kompassi ja nopeus ovat nollassa. |
 | `!vote`, `!vote 60`, `!vote stop` | 1/2-äänestys |
-| `!poll Kysymys \| A \| B` | Polli, chat vastaa A, B, C |
+| `!poll Minne? Satama, Tori` | Polli, chat vastaa A, B, C |
 | `!start`, `!live`, `!brb`, `!stop` | Aloitus, kuva auki, tauko ja lopetus. Mikki on mykkä aina, kun kuva on piilossa. |
 | `!mute`, `!unmute` | Mikki mykäksi tai auki. Sama iso nappi on striimaajan näkymässä (näppäin M). Vaatii OBS-kytkennän. |
 | `!poll stop` | Lopettaa pollin |

@@ -95,7 +95,7 @@ export interface PublicState {
   };
 }
 
-export interface ChatLine { id: number; name: string; text: string; role: Role }
+export interface ChatLine { id: number; name: string; text: string; role: Role; /** Mitä komennosta seurasi, esimerkiksi virheellinen muoto */ reply?: string }
 /** Vain striimaajan omaan näkymään (ohjausavain). Ei koskaan overlayhin. */
 export interface Dashboard {
   chat: ChatLine[];

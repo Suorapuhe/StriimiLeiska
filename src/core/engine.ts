@@ -1,4 +1,4 @@
-import { runCommand } from './commands';
+import { commandAllowed, runCommand } from './commands';
 import type { Config } from './config';
 import { Board, type BoardSave } from './leaderboard';
 import { LocationGate, type LocationSave } from './location';
@@ -305,7 +305,14 @@ export class Engine {
     const text = clean(e.text, 300);
     if (e.source !== 'panel') this.chatLines = [...this.chatLines, { id: ++this.chatId, name: clean(e.user.name, 25), text, role: e.user.role }].slice(-CHAT_LINES);
     const player = { key: `${e.source}:${e.user.id}`, name: clean(e.user.name, 25) };
-    if (text.startsWith('!')) return e.user.role === 'viewer' ? null : runCommand(this, text, now, e.user.role);
+    if (text.startsWith('!')) {
+      const allowed = commandAllowed(text, e.user.role);
+      const reply = allowed ? runCommand(this, text, now, e.user.role) : null;
+      // Chattiin ei kirjoiteta mitään, joten vastaus näkyy striimaajan näkymässä viestin alla.
+      const line = this.chatLines.at(-1), note = allowed === false ? 'Ei lupaa tähän komentoon' : reply;
+      if (line && note && e.source !== 'panel') this.chatLines = [...this.chatLines.slice(0, -1), { ...line, reply: note }];
+      return reply;
+    }
     this.countChat(player, now);
     // Numerot kuuluvat 1/2-äänestykselle ja kirjaimet pollille. Molemmat voivat olla auki yhtä aikaa.
     if (this.vote && this.vote.removeAt === null && now < this.vote.endsAt && this.vote.ballot.cast(player, text)) return null;

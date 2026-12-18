@@ -65,9 +65,11 @@ const commands: Record<string, Command> = {
     }
     if (e.kickPoll && !e.kickPoll.hidden) return 'Kickin oma polli on ruudulla. Odota tai kirjoita ensin: !poll stop';
     if (e.poll) return 'Polli on jo auki. Lopeta se ensin: !poll stop';
-    const [title, ...options] = args.split('|').map((s) => clean(s, 60)).filter(Boolean);
+    // Myös helpompi muoto kelpaa: "Minne? Satama, Tori"
+    const easy = args.includes('|') ? null : /^([^?]+\?)\s*(.+)$/.exec(args);
+    const [title, ...options] = (easy ? [easy[1]!, ...easy[2]!.split(',')] : args.split('|')).map((s) => clean(s, 60)).filter(Boolean);
     const names = options.map((o) => clean(o, 30));
-    if (!title || names.length < 2 || names.length > 5) return 'Muoto: Kysymys | vaihtoehto | vaihtoehto (2–5 vaihtoehtoa)';
+    if (!title || names.length < 2 || names.length > 5) return 'Polli ei alkanut. Muoto: !poll Minne? Satama, Tori (2–5 vaihtoehtoa)';
     e.poll = new ChatPoll(title, names, now + e.config.pollSeconds * 1000);
     return 'Polli alkoi';
   },
@@ -188,6 +190,13 @@ function happyHour(e: Engine, factor: string, args: string, now: number) {
   return `Happy hour x${n}, ${min} min`;
 }
 
+/** null = ei meidän komentomme, esimerkiksi KickBotin !clip */
+export function commandAllowed(text: string, role: Role): boolean | null {
+  const name = text.slice(1).split(' ')[0]!.toLowerCase();
+  if (!Object.hasOwn(commands, name) && !/^(goal\d{1,2}(done|undo|remove)|happyhour\d?)$/.test(name)) return null;
+  return role === 'owner' || (role === 'mod' && !OWNER_ONLY.has(name));
+}
+
 export function runCommand(e: Engine, text: string, now: number, role: Role): string | null {
   const space = text.indexOf(' ');
   const name = (space < 0 ? text : text.slice(0, space)).slice(1).toLowerCase();
@@ -221,7 +230,7 @@ export const COMMANDS: { group: string; items: [command: string, help: string][]
     ['!addgoal Löydä korvapuusti', 'Lisää tehtävän (enintään 20). Ruudulla näkyy viisi kerrallaan, ja lista vierii'], ['!tasks', 'Näyttää tehtävät 30 sekuntia. Moderaattorilla 5 minuutin jäähy. Ajat ja tapa valitaan asetuksissa. !tasks hide piilottaa'], ['!goal1done', 'Tehtävä 1 tehty, antaa XP:tä'], ['!goal1undo', 'Peruu ja ottaa XP:n pois'], ['!goal1remove', 'Poistaa tehtävän'],
   ] },
   { group: 'Äänestykset', items: [
-    ['!vote', 'Kyllä vai ei (1 tai 2). !vote 30 = 30 sekuntia, !vote stop lopettaa'], ['!poll Minne? | Satama | Tori', 'Polli, 2–5 vaihtoehtoa. Chat vastaa A, B, C. Voi olla auki yhtä aikaa kuin !vote. Lopetus: !poll stop. Kickin oma /poll näkyy samassa paikassa, kun KickBot on kytketty'],
+    ['!vote', 'Kyllä vai ei (1 tai 2). !vote 30 = 30 sekuntia, !vote stop lopettaa'], ['!poll Minne? Satama, Tori', 'Polli, 2–5 vaihtoehtoa. Chat vastaa A, B, C. Voi olla auki yhtä aikaa kuin !vote. Lopetus: !poll stop. Kickin oma /poll näkyy samassa paikassa, kun KickBot on kytketty'],
   ] },
   { group: 'Subit ja subathon', items: [
     ['!subs 68', 'Asettaa subien määrän'], ['!subathon start', 'Aloittaa kellon. Muut: pause, resume, off. Kello pysähtyy itse, jos live katkeaa, ja jatkuu, kun live palaa'], ['!subathon add 10', 'Lisää 10 minuuttia. -10 vähentää'],

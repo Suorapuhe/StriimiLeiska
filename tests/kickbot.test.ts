@@ -114,3 +114,8 @@ test('KickBotin widget: lähettää vain pollin ja raidin, vain annettuun osoitt
   assert.equal((await run('obs', good, 401)).sent.filter((s) => s.body.type === 'raid').length, 1, 'väärää avainta ei yritetä uudelleen');
   assert.equal((await run('obs', good, 500)).sent.filter((s) => s.body.type === 'raid').length, 3, 'palvelimen virhe yritetään uudelleen');
 });
+
+test('widgetin index.html viittaa koodiin ja tyyleihin, muuten KickBot jättää ne pois tuonnissa', () => {
+  const html = readFileSync(new URL('../kickbot/index.html', import.meta.url), 'utf8');
+  assert.match(html, /<link rel="stylesheet" href="style\.css">/); assert.match(html, /<script src="script\.js"><\/script>/);
+});

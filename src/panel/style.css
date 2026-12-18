@@ -67,6 +67,7 @@ section button { margin: 0 8px 8px 0; }
 #chat { list-style: none; margin: 0; padding: 12px 14px; height: 320px; overflow-y: auto; background: var(--card); border-radius: 14px 14px 0 0; overflow-wrap: anywhere; font-size: 21px; }
 #chat li { padding: 3px 0; }
 #chat b { font-weight: 700; }
+#chat small { display: block; color: var(--sun); font-size: 18px; }
 #chat .mod b { color: #6fe29a; }
 #chat .owner b { color: var(--sun); }
 #chat .none { color: var(--dim); }

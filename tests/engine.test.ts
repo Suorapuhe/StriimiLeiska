@@ -51,6 +51,21 @@ test('sama tunnus kahdesta lähteestä on kaksi eri äänestäjää', () => {
   assert.deepEqual(engine.vote!.ballot.counts(), [1, 1]);
 });
 
+test('polli kelpaa myös pilkuilla, ja chat-komennon tulos näkyy striimaajalle', () => {
+  const { engine, say } = setup(), last = () => engine.dashboard(0).chat.at(-1)!;
+  assert.match(say('o', '!poll Minne Satama, Tori', 0, 'owner', 'kick')!, /Polli ei alkanut/);
+  assert.match(last().reply!, /Polli ei alkanut/);
+  say('x', '!poll Minne? Satama, Tori', 0, 'viewer', 'kick');
+  assert.equal(engine.poll, null); assert.equal(last().reply, 'Ei lupaa tähän komentoon');
+  say('m', '!mute', 0, 'mod', 'kick'); assert.equal(last().reply, 'Ei lupaa tähän komentoon');
+  say('x', '!clip', 0, 'viewer', 'kick'); say('x', '!constructor', 0, 'viewer', 'kick');
+  assert.equal(last().reply, undefined); // muiden bottien komennot jäävät rauhaan
+  say('m', '!poll Toimiiko? Kyllä, Ei', 0, 'mod', 'kick');
+  const slot = engine.publicState(0).slot!;
+  assert.equal(slot.title, 'Toimiiko?'); assert.deepEqual(slot.options.map((o) => o.name), ['Kyllä', 'Ei']);
+  assert.equal(last().reply, 'Polli alkoi'); assert.ok(!JSON.stringify(engine.publicState(0)).includes('reply'));
+});
+
 test('polli ratkeaa ja vapauttaa paikan', () => {
   const { engine, say } = setup({ pollSeconds: 30 });
   assert.match(say('o', '!poll vain otsikko', 0, 'owner')!, /Muoto/);

@@ -148,12 +148,14 @@ function obsOverlay(base: string) {
 function kickbot(url: string) {
   const zip = el('a', '', 'Lataa widget (zip)');
   zip.href = '/kickbot-silta.zip'; zip.download = '';
-  return secret('KickBot: Kickin pollit ja raidit', 'Kick ei kerro näitä suoraan, joten ne tulevat ilmaisen KickBotin kautta. Lataa widget, tuo se KickBotiin ja liitä tämä osoite sen asetukseen. Avaimella voi lähettää vain pollin ja raidin.', url, zip);
+  return secret('KickBot: Kickin pollit ja raidit', 'Vapaaehtoinen. Helpoin tapa saada Kickin /poll ruudulle on KickBotin valmis Kick Poll -widget, eikä se tarvitse tätä. Tämä on niille, jotka haluavat pollin StriimiLeiskan tyylillä ja ilmoituksen raideista. Ohje on ohjesivulla Botti ja klipit.', url, zip);
 }
 
 function signedIn(me: Me) {
   const at = (path: string, key: string, extra = '') => `${location.origin}${path}#key=${key}${extra}`;
   say(`Kirjautunut: ${me.name}`);
+  const result = el('p', 'result'), setResult = (text: string) => { result.textContent = text; };
+  result.setAttribute('role', 'status');
   app.replaceChildren(
     el('p', 'warning', 'Älä näytä tätä sivua striimissä. Osoitteissa on avaimet.'),
     el('div', 'line', button('Avaa striimaajan näkymä', () => { window.open(at('/panel', me.keys.control), '_blank', 'noopener'); })),
@@ -169,8 +171,13 @@ function signedIn(me: Me) {
     el('h2', '', 'Yhteys Kickiin'),
     el('div', 'line',
       button('Tarkista Kick-yhteys', attempt(async () => {
-        const r = await post<{ failed: string[] }>('subscribe');
-        say(r.failed.length ? `Kick ei hyväksynyt näitä: ${r.failed.join(', ')}` : 'Kaikki tapahtumat on tilattu. Kirjoita chattiin !calm ja katso, reagoiko overlay.');
+        setResult('Tarkistetaan…');
+        try {
+          const r = await post<{ failed: string[]; lastAt: number | null }>('subscribe');
+          setResult(r.failed.length ? `Kick ei hyväksynyt näitä: ${r.failed.join(', ')}`
+            : r.lastAt ? `Kaikki kunnossa. Kickin viesti tuli viimeksi kello ${new Date(r.lastAt).toLocaleTimeString('fi-FI')}.`
+              : 'Tapahtumat on tilattu, mutta Kickiltä ei ole tullut vielä mitään. Kirjoita Kickin chattiin moi ja paina tätä uudelleen. Jos mitään ei tule, tarkista Webhook URL Kickin sivulta.');
+        } catch (e) { setResult((e as Error).message); }
       })),
       button('Vaihda kaikki avaimet', attempt(async () => {
         if (!confirm('Kaikki vanhat osoitteet lakkaavat toimimasta. Jatketaanko?')) return;
@@ -178,6 +185,7 @@ function signedIn(me: Me) {
         say('Avaimet vaihdettu. Kopioi uudet osoitteet.');
       }), 'quiet'),
       button('Kirjaudu ulos', attempt(async () => { await post('logout'); location.reload(); }), 'quiet')),
+    result,
   );
 }
 
