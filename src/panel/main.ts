@@ -144,7 +144,7 @@ function render() {
     ['Paikka', state.info.place?.split(',')[0] ?? 'Ei vielä', gpsNote(), !dash.collecting ? 'idle' : !dash.gpsAt && !rough ? 'bad' : !rough && link(dash.gpsAt, 3 * 60_000) === 'bad' ? 'bad' : state.info.place && !rough ? 'good' : 'warn'],
     ['Kello', state.health.heartRate ? `${state.health.heartRate} bpm` : ago(dash.watchAt), 'Syke ja askeleet', link(dash.watchAt, 20 * 60_000)],
     ['Kick', k ? (k.ok ? 'Kunnossa' : 'Ei vastaa') : '–', k?.lastAt ? `Tapahtuma ${Date.now() - k.lastAt < 60_000 ? 'äsken' : ago(k.lastAt)}` : 'Ei tapahtumia', !k ? 'idle' : k.ok ? 'good' : 'bad'],
-    ['Overlay', dash.overlays ? 'Auki' : 'Ei auki', dash.overlays > 1 ? `${dash.overlays} ikkunaa` : 'Striimin kuva', dash.overlays ? 'good' : 'bad'],
+    ['Overlay', dash.overlays ? 'Auki' : 'Ei auki', dash.overlays > 1 ? `${dash.overlays} ikkunaa` : dash.mic.link === 'ok' ? 'OBS-ohjaus toimii' : dash.mic.link === 'error' ? 'OBS-ohjaus ei vastaa' : 'Striimin kuva', dash.overlays ? 'good' : 'bad'],
     ['KickBot', ago(dash.botAt), 'Kick-pollit ja raidit', link(dash.botAt, 6 * 60_000)],
   ];
   const sub = state.subathon;

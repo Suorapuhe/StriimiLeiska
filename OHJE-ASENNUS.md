@@ -44,7 +44,7 @@ Avaa oma osoitteesi (`https://striimileiska.OMA.workers.dev`). Siellä on kaksi 
 
 Avaa osoitteesi ja paina **Kirjaudu Kickillä**. Saat omat avaimesi ja osoitteet:
 
-- **Overlay OBS:ään:** selainlähde 1920 x 1080. Täytä ensin OBS:n salasana ja mikin nimi, niin mikki mykistyy tauolla ja `!start` ja `!stop` toimivat: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
+- **Overlay OBS:ään:** selainlähde 1920 x 1080. Jos haluat, että mikki mykistyy tauolla ja `!start` ja `!stop` toimivat, kopioi osoite kohdasta **Ohjaa OBS:ää komennoilla**: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
 - **Overlay puhelimeen:** sama overlay ja GPS samassa osoitteessa. Sovelluksen pitää antaa sivulle sijaintilupa.
 - **KickBot:** valinnainen. Tuo Kickin oman `/poll`-pollin ja raidit ruudulle: [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta).
 - **Striimaajan näkymä:** chat, katsojat, akku, yhteydet, napit ja kaikki komennot. Avaa puhelimessa tai toisella näytöllä.

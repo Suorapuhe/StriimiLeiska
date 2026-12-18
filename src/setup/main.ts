@@ -145,25 +145,33 @@ function settings(c: Config) {
   return form;
 }
 
-/** OBS:n salasana menee vain osoitteen #-osaan, jota selain ei lähetä palvelimelle. */
+/**
+ * Pelkkä overlay toimii ilman mitään kenttiä. OBS:n ohjaus on erikseen, koska se ei ole asetus vaan osa kopioitavaa osoitetta:
+ * salasana menee vain osoitteen #-osaan, jota selain ei lähetä palvelimelle.
+ */
 function obsOverlay(base: string) {
-  const password = el('input'), mics = el('input');
-  password.type = 'password'; password.autocomplete = 'off'; mics.placeholder = 'Puhelin';
-  const url = () => {
+  const password = el('input'), mics = el('input'), shown = el('code'), done = el('p', 'result');
+  password.type = 'password'; password.autocomplete = 'off'; mics.value = 'Puhelin'; shown.hidden = true;
+  done.setAttribute('role', 'status');
+  const copy = async () => {
     const names = mics.value.split(',').map((s) => s.trim()).filter(Boolean).join(',');
-    return password.value && names ? `${base}&obs=${encodeURIComponent(password.value)}&mic=${encodeURIComponent(names)}` : base;
+    if (!password.value) { done.textContent = 'Kirjoita ensin OBS:n salasana.'; return password.focus(); }
+    if (!names) { done.textContent = 'Kirjoita ensin äänilähteen nimi.'; return mics.focus(); }
+    const url = `${base}&obs=${encodeURIComponent(password.value)}&mic=${encodeURIComponent(names)}`;
+    try { await navigator.clipboard.writeText(url); shown.hidden = true; done.textContent = 'Kopioitu. Tee vielä kohta 3 OBS:ssä.'; } catch { shown.textContent = url; shown.hidden = false; done.textContent = 'Kopiointi ei onnistunut. Kopioi osoite käsin.'; }
   };
-  // Kertoo heti, jos toinen kenttä puuttuu. Muuten OBS jäisi huomaamatta kytkemättä.
-  const status = el('p');
-  const check = () => {
-    const ready = url() !== base;
-    status.textContent = ready ? 'Valmis: kopioi osoite ja vaihda se OBS:n selainlähteeseen.' : password.value || mics.value ? 'Täytä molemmat kentät.' : 'Ilman näitä overlay näkyy, mutta mikkiä ja lähetystä ei voi ohjata.';
-  };
-  for (const i of [password, mics]) i.addEventListener('input', check);
-  check();
-  return secret('Overlay OBS:ään', 'Lisää selainlähteeksi koossa 1920 x 1080. Kentät ovat vapaaehtoiset: niillä mikki mykistyy itsestään tauolla ja !start sekä !stop ohjaavat lähetystä. Puhelimen kuva ei kulje tätä kautta, vaan se lisätään OBS:ään erikseen. Salasanaa ei tallenneta eikä lähetetä meille.', url,
-    field('OBS:n WebSocket-salasana', password, 'OBS: Työkalut > WebSocket-palvelimen asetukset. Ota palvelin käyttöön, portti 4455.'),
-    field('Mykistettävän äänilähteen nimi', mics, 'Täsmälleen kuten OBS:n äänimikserissä. Useampi pilkulla.'), status);
+  for (const i of [password, mics]) {
+    i.addEventListener('keydown', (e) => { if (e.key === 'Enter') void copy(); });
+    i.addEventListener('input', () => { done.textContent = ''; shown.hidden = true; });
+  }
+  const box = secret('Overlay OBS:ään', 'Paina Kopioi. OBS:ssä: Lähteet, +, Selain. Liitä osoite kohtaan URL ja kirjoita leveydeksi 1920 ja korkeudeksi 1080. Muuta ei tarvita.', base);
+  box.append(el('details', '', el('summary', '', 'Ohjaa OBS:ää komennoilla (vapaaehtoinen)'),
+    el('p', '', '!start ja !stop ohjaavat lähetystä, !fix korjaa jumiin jääneen kuvan ja mikki mykistyy itsestään tauolla. Näitä ei tallenneta tälle sivulle: ne tulevat vain osoitteeseen, joka liitetään OBS:ään.'),
+    field('1. OBS:n salasana', password, 'OBS: Työkalut > WebSocket-palvelimen asetukset. Laita rasti kohtaan Ota WebSocket-palvelin käyttöön. Salasana on kohdassa Näytä yhteyden tiedot.'),
+    field('2. Puhelimen äänilähteen nimi', mics, 'Täsmälleen kuten OBS:n äänimikserissä. Useampi pilkulla.'),
+    el('div', 'line', button('Kopioi osoite OBS:ään', () => { void copy(); })), done, shown,
+    el('p', 'step', '3. Kaksoisnapsauta OBS:ssä overlayn selainlähdettä, poista vanha osoite kohdasta URL, liitä uusi ja paina OK. Kun ohjaus toimii, striimaajan näkymän ruudussa Overlay lukee "OBS-ohjaus toimii".')));
+  return box;
 }
 
 function kickbot(url: string) {

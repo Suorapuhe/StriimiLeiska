@@ -36,8 +36,8 @@ Puhelimen striimisovellus --SRT tai RTMP--> OBS tietokoneella --> Kick
 **Cloudflare-versio:**
 
 1. OBS: **Työkalut > WebSocket-palvelimen asetukset**. Ota palvelin käyttöön, pidä tunnistautuminen päällä ja portti 4455.
-2. Kirjoita asetussivulla kohtaan **Overlay OBS:ään** palvelimen salasana ja mikin nimi täsmälleen kuten OBS:n äänimikserissä. Salasana menee vain osoitteen `#`-osaan, jota selain ei lähetä palvelimelle.
-3. Kopioi osoite OBS:n selainlähteeksi. Älä näytä osoitetta striimissä.
+2. Avaa asetussivulla kohdasta **Overlay OBS:ään** rivi **Ohjaa OBS:ää komennoilla**. Kirjoita siihen palvelimen salasana ja mikin nimi täsmälleen kuten OBS:n äänimikserissä. Salasana menee vain osoitteen `#`-osaan, jota selain ei lähetä palvelimelle.
+3. Paina **Kopioi osoite OBS:ään** ja liitä se OBS:n selainlähteen kohtaan URL vanhan tilalle. Älä näytä osoitetta striimissä.
 4. Paina striimaajan näkymästä **Tauko**. Punaisen palkin pitää lukea "Mikki mykkä" ja OBS:n mikserin näyttää mikki mykkänä. Jos palkissa lukee "Ei vahvistettu", OBS ei ole vahvistanut mykistystä. Paina lopuksi **Live**.
 
 **Tietokoneversio:**

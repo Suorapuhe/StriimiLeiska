@@ -37,3 +37,9 @@ code { display: block; overflow-wrap: anywhere; margin-bottom: 10px; font-size: 
 .secret a { display: inline-block; margin-bottom: 12px; }
 /* Kick-tarkistuksen tulos heti nappien alla */
 .panel.setup .result { margin: 14px 0 0; font-size: 22px; font-weight: 600; color: var(--sun); }
+.secret details { margin-top: 16px; padding-top: 14px; border-top: 2px solid var(--line); }
+.panel.setup .secret summary { cursor: pointer; font-size: 22px; font-weight: 600; white-space: normal; }
+.secret summary + p { margin-top: 12px; }
+.secret .result:empty { display: none; }
+.secret details code { margin-top: 10px; }
+.secret .step { margin: 16px 0 0; color: #f4f7fa; }
