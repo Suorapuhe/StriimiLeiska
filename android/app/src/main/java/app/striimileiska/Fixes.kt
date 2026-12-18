@@ -8,6 +8,9 @@ object Fixes {
 
     fun usable(accuracy: Float, ageMs: Long) = accuracy <= MAX_ACCURACY_M && ageMs < FRESH_MS
 
+    /** Ei kelpaa kartalle, mutta kertoo oikean kaupungin. Sama raja kuin palvelimella. */
+    fun rough(accuracy: Float, ageMs: Long) = accuracy > MAX_ACCURACY_M && accuracy <= 5000 && ageMs < FRESH_MS
+
     /** Saako uusi paikka korvata vanhan. Karkea tukiasemapaikka ei koskaan syrjäytä käyttökelpoista. */
     fun replaces(oldAccuracy: Float, oldAgeMs: Long, accuracy: Float): Boolean {
         if (!usable(oldAccuracy, oldAgeMs)) return accuracy <= MAX_ACCURACY_M || oldAgeMs >= FRESH_MS || oldAccuracy > MAX_ACCURACY_M

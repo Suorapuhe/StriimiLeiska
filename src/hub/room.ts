@@ -1,6 +1,6 @@
 import type { Engine } from '../core/engine';
 import { parseHealth } from '../core/health';
-import { parsePhone, parseStatus, parseMove } from '../core/location';
+import { parseArea, parsePhone, parseStatus, parseMove } from '../core/location';
 import { clean } from '../core/text';
 import { parseKickbot } from '../kick/kickbot';
 import type { Dashboard, Effect, MapState } from '../core/types';
@@ -79,7 +79,10 @@ export class Room {
     const p = parsePhone(body, now);
     if (p) this.input({ type: 'location', ...p }, now);
     const move = parseMove(body), engine = this.o.engine();
-    if (!move || !engine.collecting) return;
+    if (!engine.collecting) return;
+    const area = parseArea(body, now);
+    if (area) engine.location.nearby(area.lat, area.lon, now);
+    if (!move) return;
     engine.location.move(move, now);
     // Suunta ja nopeus lähtevät heti omana pienenä viestinä, ei seuraavan päivityksen mukana.
     for (const c of this.clients) this.sendLive(c, now);

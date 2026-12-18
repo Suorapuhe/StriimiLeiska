@@ -41,7 +41,7 @@
     <string name="steps_denied">Lupa askeliin puuttuu. Salli askeleet Health Connectissa.</string>
     <string name="steps_error">Askelia ei voitu lukea. Yritetään uudelleen.</string>
     <string name="gps_found">Paikka löytyi. Lähetetään.</string>
-    <string name="gps_rough">Paikka on liian epätarkka (%1$d m). Mene ulos tai ikkunan viereen.</string>
+    <string name="gps_rough">Kaupunki ja sää toimivat. Kartta tarvitsee tarkemman paikan (nyt %1$d m): mene ulos tai ikkunan viereen.</string>
     <string name="phone">Akku, laturi ja yhteys</string>
     <string name="phone_waiting">Lähetetään</string>
     <string name="phone_battery">Akku %1$d %%</string>

@@ -8,12 +8,15 @@ object Messages {
     /** Puhelimen tila. net on 2G, 3G, 4G, 5G tai Wi-Fi ja signal 0–4. Tuntematon jätetään pois. */
     data class Phone(val battery: Int?, val charging: Boolean?, val net: String?, val signal: Int?, val move: Turn.Move? = null, val run: Long? = null)
 
+    /** Liian epätarkka kartalle. Palvelin käyttää vain kaupunkiin ja säähän. */
+    class Near(val lat: Double, val lon: Double, val accuracy: Float)
+
     fun location(lat: Double, lon: Double, accuracy: Float, atMs: Long?, phone: Phone, start: Boolean = false): String =
         JSONObject().put("lat", lat).put("lon", lon).put("acc", accuracy.toDouble()).apply { atMs?.let { put("tst", it / 1000) } }.with(phone).begin(start).toString()
 
     /** Sama ilman paikkaa: laturi ja yhteys näkyvät myös sisällä, missä GPS ei toimi. */
-    fun status(phone: Phone, gps: String? = null, accuracy: Float? = null, start: Boolean = false): String =
-        JSONObject().with(phone).apply { gps?.let { put("gps", it) }; accuracy?.let { put("gpsAcc", it.toInt()) } }.begin(start).toString()
+    fun status(phone: Phone, gps: String? = null, accuracy: Float? = null, start: Boolean = false, near: Near? = null): String =
+        JSONObject().apply { near?.let { put("lat", it.lat); put("lon", it.lon); put("acc", it.accuracy.toDouble()) } }.with(phone).apply { gps?.let { put("gps", it) }; accuracy?.let { put("gpsAcc", it.toInt()) } }.begin(start).toString()
 
     /** Aloita-napin jälkeen ensimmäinen viesti aloittaa myös keräyksen, jonka striimaaja on lopettanut näkymästä. */
     private fun JSONObject.begin(start: Boolean) = apply { if (start) put("start", true) }

@@ -117,13 +117,14 @@ const ago = (at: number | null) => {
 };
 const link = (at: number | null, late: number): Level => (!at ? 'idle' : Date.now() - at > late ? 'bad' : 'good');
 
-const TROUBLE = { off: 'Sijainti on pois päältä puhelimesta', weak: 'Paikka liian epätarkka', saver: 'Virransäästö esti GPS:n', none: 'Puhelin ei saa paikkaa. Mene ulos' };
+const TROUBLE = { off: 'Sijainti on pois päältä puhelimesta', weak: 'Kartta odottaa tarkempaa paikkaa', saver: 'Virransäästö esti GPS:n', none: 'Puhelin ei saa paikkaa. Mene ulos' };
 /** Kertoo, mihin paikan haku on jäänyt: puhelimeen, viiveeseen vai palveluun. */
 function gpsNote() {
   const at = dash!.gpsAt;
   const t = dash!.gpsTrouble;
   if (!dash!.collecting) return 'Keräys lopetettu';
   if (!at && !dash!.phoneAt) return 'Puhelin ei ole yhteydessä';
+  if (t?.why === 'weak' && state!.info.place) return `Kartalle liian epätarkka${t.meters ? `, ${t.meters} m` : ''}`;
   if (!at || Date.now() - at > 3 * 60_000) return t ? TROUBLE[t.why] + (t.why === 'weak' && t.meters ? `, ${t.meters} m` : '') : at ? `GPS katkesi, ${ago(at)}` : 'Puhelin ei saa GPS-paikkaa';
   if (state!.info.weather && state!.info.place) return state!.info.weather;
   if (!dash!.areaReady) return 'GPS toimii, odotetaan viivettä';
@@ -134,13 +135,14 @@ function gpsNote() {
 function render() {
   if (!state || !dash) return;
   const b = state.info.battery, k = dash.kick, alarms: string[] = [];
+  const rough = dash.gpsTrouble?.why === 'weak' && !!state.info.place;
   const tiles: [string, string, string, Level][] = [
     ['Katsojat', k?.viewers != null ? number(k.viewers) : '–', !k ? 'Kick ei kytketty' : k.live ? 'Live' : 'Ei livenä', k?.live ? 'good' : 'idle'],
     ['Tilaajat', k?.subs != null ? number(k.subs) : '–', state.goal ? `Subigoalissa ${number(state.goal.current)}` : 'Ei subigoalia', 'idle'],
     ['Akku', b ? `${b.percent} %` : '–', !b ? 'Ei tietoa' : b.charging === null ? 'Laturi ei tiedossa' : b.charging ? 'Latautuu' : 'Ei laturissa', !b ? 'idle' : b.percent <= 20 || b.charging === false ? 'bad' : 'good'],
     ['Kartta', PLACE[dash.location][0], dash.location === 'off' ? 'Paina Näytä kartta' : dash.location === 'private' ? 'Suojattu paikka' : dash.location === 'hidden' ? 'Piilotit itse' : dash.location === 'soon' ? 'Näkyy viiveen jälkeen' : dash.location === 'last' ? 'Viimeisin paikka' : dash.location === 'nosignal' ? 'Puhelin ei lähetä paikkaa' : dash.mapBroken ? 'Overlay ei piirrä karttaa' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
     ['Puhelin', dash.collecting ? ago(dash.phoneAt) : 'Pois', state.info.net ? `${state.info.net.type ?? 'Verkko'}${state.info.net.bars === null ? '' : `, kenttä ${state.info.net.bars}/4`}` : 'GPS ja akku', link(dash.phoneAt, 3 * 60_000)],
-    ['Paikka', state.info.place?.split(',')[0] ?? 'Ei vielä', gpsNote(), !dash.collecting ? 'idle' : !dash.gpsAt ? 'bad' : link(dash.gpsAt, 3 * 60_000) === 'bad' ? 'bad' : state.info.place ? 'good' : 'warn'],
+    ['Paikka', state.info.place?.split(',')[0] ?? 'Ei vielä', gpsNote(), !dash.collecting ? 'idle' : !dash.gpsAt && !rough ? 'bad' : !rough && link(dash.gpsAt, 3 * 60_000) === 'bad' ? 'bad' : state.info.place && !rough ? 'good' : 'warn'],
     ['Kello', state.health.heartRate ? `${state.health.heartRate} bpm` : ago(dash.watchAt), 'Syke ja askeleet', link(dash.watchAt, 20 * 60_000)],
     ['Kick', k ? (k.ok ? 'Kunnossa' : 'Ei vastaa') : '–', k?.lastAt ? `Tapahtuma ${Date.now() - k.lastAt < 60_000 ? 'äsken' : ago(k.lastAt)}` : 'Ei tapahtumia', !k ? 'idle' : k.ok ? 'good' : 'bad'],
     ['Overlay', dash.overlays ? 'Auki' : 'Ei auki', dash.overlays > 1 ? `${dash.overlays} ikkunaa` : 'Striimin kuva', dash.overlays ? 'good' : 'bad'],
@@ -155,7 +157,7 @@ function render() {
   if (!online) alarms.push('Yhteys poikki, tiedot ovat vanhoja');
   if (b && b.percent <= 20 && b.charging !== true) alarms.push(`Akku ${b.percent} %, kytke laturi`);
   if (dash.phoneAt && Date.now() - dash.phoneAt > 3 * 60_000) alarms.push('Puhelimen yhteys katkesi');
-  else if (dash.gpsAt && Date.now() - dash.gpsAt > 3 * 60_000) alarms.push(dash.gpsTrouble ? TROUBLE[dash.gpsTrouble.why] : 'Puhelimen GPS katkesi');
+  else if (!rough && dash.gpsAt && Date.now() - dash.gpsAt > 3 * 60_000) alarms.push(dash.gpsTrouble ? TROUBLE[dash.gpsTrouble.why] : 'Puhelimen GPS katkesi');
   if (dash.mapBroken) alarms.push('Overlay ei pysty piirtämään karttaa. Ota OBS:ssä käyttöön selainlähteen laitteistokiihdytys');
   $('collect').textContent = dash.collecting ? 'Lopeta keräys' : 'Aloita keräys';
   $('collect').className = dash.collecting ? 'danger' : '';

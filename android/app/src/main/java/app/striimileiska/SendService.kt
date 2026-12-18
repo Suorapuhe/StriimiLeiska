@@ -175,7 +175,8 @@ class SendService : Service() {
             }
         } else if (changed || now - statusAt > 30_000) {
             // Sisällä GPS voi puuttua. Laturi ja yhteys lähtevät silti, ja laturin muutos heti.
-            if (report(hub.post("/api/location", Messages.status(phone, if (l != null && Fixes.usable(l.accuracy, age)) null else Fixes.reason(Status.gpsOn, saver(), l?.accuracy, age), l?.accuracy?.takeIf { age < Fixes.FRESH_MS }, !begun)))) { statusAt = now; told = phone; Status.phone = phone }
+            val near = l?.takeIf { Fixes.rough(it.accuracy, age) }?.let { Messages.Near(it.latitude, it.longitude, it.accuracy) }
+            if (report(hub.post("/api/location", Messages.status(phone, if (l != null && Fixes.usable(l.accuracy, age)) null else Fixes.reason(Status.gpsOn, saver(), l?.accuracy, age), l?.accuracy?.takeIf { age < Fixes.FRESH_MS }, !begun, near)))) { statusAt = now; told = phone; Status.phone = phone }
         }
         if (!begun) return
         beat?.let { beat = null; report(hub.post("/api/health", Messages.heart(it))) }

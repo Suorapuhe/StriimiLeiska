@@ -483,3 +483,23 @@ test('lopetus ja lopetusruutu: paikka ei palaa uudelleenkäynnistyksessä', () =
     again.collect(true, 61_000); again.tick(61_000); assert.equal(again.publicMap(61_000).position, null, end);
   }
 });
+
+test('epätarkka paikka antaa kaupungin ja sään, mutta ei koskaan karttaa', () => {
+  const MIN = 60_000, h = setup(on({ delaySeconds: 120 })), e = h.engine;
+  const room = new Room({ engine: () => e, role: (k) => k as never });
+  const weak = (t: number, acc = 600) => room.phone({ lat: 61.5, lon: 23.76, acc, gps: 'weak', gpsAcc: acc, battery: 70, run: 1 }, t);
+  const nowhere = (t: number) => { const m = e.publicMap(t); assert.deepEqual([m.position, m.route.length, m.pins.length], [null, 0, 0]); };
+  weak(0); e.tick(0); assert.equal(e.location.areaPoint, null, 'sama viive kuin muullakin');
+  e.tick(2 * MIN); assert.deepEqual(e.location.areaPoint, [23.76, 61.5]); nowhere(2 * MIN);
+  e.location.open(2 * MIN, true); weak(3 * MIN); e.location.addPin(); e.tick(6 * MIN); nowhere(6 * MIN);
+  assert.equal(e.location.heardAt, null);
+  // Vaikka puhelin olisi täsmälleen samassa kohdassa, epätarkka paikka ei avaudu kartalle napista.
+  room.phone({ lat: 61.5, lon: 23.76, acc: 10, run: 1 }, 7 * MIN); e.location.open(7 * MIN, true); e.tick(7 * MIN); nowhere(7 * MIN);
+  e.tick(9 * MIN); const spot = e.publicMap(9 * MIN).position; assert.deepEqual(spot?.point, [23.76, 61.5]);
+  room.phone({ lat: 61.7, lon: 23.9, acc: 3000, run: 1 }, 10 * MIN); e.tick(13 * MIN); assert.deepEqual([e.location.areaPoint, e.publicMap(13 * MIN).position], [[23.76, 61.5], spot]);
+  room.phone({ lat: 61.7, lon: 23.9, acc: 600, run: 1 }, 30 * MIN); e.tick(33 * MIN); assert.deepEqual(e.location.areaPoint, [23.9, 61.7]); assert.deepEqual(e.publicMap(33 * MIN).position, spot, 'kartta ei hyppää');
+  // Liian epätarkka ja lopetettu keräys
+  const g = setup(on()), r2 = new Room({ engine: () => g.engine, role: (k) => k as never });
+  r2.phone({ lat: 61.5, lon: 23.76, acc: 9000, battery: 5 }, 0); g.engine.tick(0); assert.equal(g.engine.location.areaPoint, null);
+  g.engine.collect(false, 1); r2.phone({ lat: 61.5, lon: 23.76, acc: 600 }, 2); g.engine.tick(2); assert.equal(g.engine.location.areaPoint, null);
+});

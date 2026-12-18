@@ -62,6 +62,8 @@ const MAX_SAFE = 30;
 const SHOWN_MS = 12 * 3600_000;
 const NEW_START_MS = 2 * 3600_000;
 const FRESH_MS = 10 * 60_000;
+/** Kartalle kelpaava tarkkuus, ja kaupunkiin ja säähän riittävä tarkkuus */
+const MAX_ACCURACY_M = 200, MAX_ROUGH_M = 5000, ROUGH_EVERY_MS = 25_000;
 /** Testinapin keksitty kävely Senaatintorilla. Ei koskaan striimaajan oma paikka. */
 const DEMO_WALK: Point[] = [[24.9507, 60.1693], [24.9511, 60.1697], [24.9515, 60.1701], [24.9523, 60.1702], [24.9531, 60.1702], [24.9537, 60.1698], [24.9536, 60.1693], [24.9528, 60.1691], [24.9520, 60.1690]];
 const DEMO_STEP_MS = 3000;
@@ -74,13 +76,15 @@ const END_RADIUS_M = 500;
  */
 export class LocationGate {
   /** `area` = kuljettu kartan ollessa piilossa: vain kaupunkia ja säätä varten, ei koskaan kartalle */
-  private pending: { point: Point; at: number; area?: boolean }[] = [];
+  private pending: { point: Point; at: number; area?: boolean; rough?: boolean }[] = [];
   private current: Point | null = null;
   /** Viivästetty paikka kaupunkia ja säätä varten, myös yksityisyysalueella. Ei koskaan overlayhin tai paneeliin. */
   private area: Point | null = null;
   /** Milloin `area` saatiin, ja oliko kartta silloin piilossa */
   private areaAt = 0;
   private areaHidden = false;
+  /** `area` on epätarkka: kelpaa kaupunkiin ja säähän, ei koskaan kartalle */
+  private areaRough = false;
   private heading = 0;
   private track: { point: Point; at: number }[] = [];
   private kmh = 0;
@@ -178,7 +182,7 @@ export class LocationGate {
     this.drop((z) => inZone(z.point, z.radiusM, z.seed, p), now);
     // Viiveen jo odottanut paikka näkyy heti. Piilossa tai suojassa ollut kelpaa vain, jos puhelin on yhä samassa kohdassa.
     const secret = this.areaHidden || places !== this.save.safe?.length;
-    if (!this.current && this.area && now - this.raw!.at <= FRESH_MS && (!secret || distanceM(this.area, p) <= SAME_PLACE_M)) this.release(this.area, this.areaAt, now);
+    if (!this.current && this.area && !this.areaRough && now - this.raw!.at <= FRESH_MS && (!secret || distanceM(this.area, p) <= SAME_PLACE_M)) this.release(this.area, this.areaAt, now);
     return !this.isPrivate(p);
   }
 
@@ -296,6 +300,13 @@ export class LocationGate {
     if (this.pending.length > 5000) this.pending.shift();
   }
 
+  /** Epätarkka paikka esimerkiksi sisällä: vain kaupunkia ja säätä varten, samalla viiveellä kuin muukin. */
+  nearby(lat: number, lon: number, now: number) {
+    if (this.raw && now - this.raw.at <= FRESH_MS) return; // tarkka paikka on parempi
+    if (this.pending.some((p) => p.rough && now - p.at < ROUGH_EVERY_MS)) return;
+    this.pending.push({ point: [lon, lat], at: now, area: true, rough: true });
+  }
+
   tick(now: number) {
     if (this.demo) {
       const step = Math.floor((now - this.demo.from) / DEMO_STEP_MS);
@@ -307,11 +318,11 @@ export class LocationGate {
     if (this.save.safe?.some((z) => z.auto && now - z.at > SAFE_AUTO_TTL_MS)) this.save.safe = this.save.safe.filter((z) => !z.auto || now - z.at <= SAFE_AUTO_TTL_MS);
     if (this.save.past?.some((z) => now - z.at > SAFE_AUTO_TTL_MS)) this.save.past = this.save.past.filter((z) => now - z.at <= SAFE_AUTO_TTL_MS);
     const limit = now - this.cfg.delaySeconds * 1000;
-    while (this.pending[0] && this.pending[0].at <= limit) { const p = this.pending.shift()!; if (p.area) { this.area = p.point; this.areaAt = p.at; this.areaHidden = true; } else this.release(p.point, p.at, now); }
+    while (this.pending[0] && this.pending[0].at <= limit) { const p = this.pending.shift()!; if (p.area) { this.area = p.point; this.areaAt = p.at; this.areaHidden = true; this.areaRough = !!p.rough; } else this.release(p.point, p.at, now); }
   }
 
   private release(raw: Point, at: number, now: number) {
-    this.area = raw; this.areaAt = at; this.areaHidden = false;
+    this.area = raw; this.areaAt = at; this.areaHidden = this.areaRough = false;
     if (!this.enabled || this.frozen || this.isPrivate(raw)) return this.cut();
     this.measure(raw, at);
     const f = 10 ** this.cfg.decimals;
@@ -368,6 +379,17 @@ const num = (v: unknown, min: number, max: number) => (typeof v === 'number' && 
 
 /** Puhelimen viesti: oma sivu { lat, lon, battery } tai OwnTracks { _type: "location", lat, lon, batt, bs, tst } */
 export function parsePhone(body: unknown, now: number) {
+  const b = fix(body, now);
+  // Hyvin epätarkka paikka (esim. mastosta) hyppisi kartalla.
+  return b && b.acc <= MAX_ACCURACY_M ? { lat: b.lat, lon: b.lon, ...power(body as Record<string, unknown>) } : null;
+}
+/** Liian epätarkka kartalle, mutta kertoo oikean kaupungin. */
+export function parseArea(body: unknown, now: number) {
+  const b = fix(body, now);
+  return b && b.acc > MAX_ACCURACY_M && b.acc <= MAX_ROUGH_M ? { lat: b.lat, lon: b.lon } : null;
+}
+
+function fix(body: unknown, now: number) {
   if (!body || typeof body !== 'object') return null;
   const b = body as Record<string, unknown>;
   if (b._type !== undefined && b._type !== 'location') return null;
@@ -376,9 +398,7 @@ export function parsePhone(body: unknown, now: number) {
   // OwnTracks lähettää katkon jälkeen vanhat paikat kerralla. Ne sotkisivat nopeuden ja reitin.
   const sent = num(b.tst, 0, 1e11);
   if (sent !== undefined && now - sent * 1000 > 2 * 60_000) return null;
-  // Hyvin epätarkka paikka (esim. mastosta) hyppisi kartalla.
-  if ((num(b.acc, 0, 1e7) ?? 0) > 200) return null;
-  return { lat, lon, ...power(b) };
+  return { lat, lon, acc: num(b.acc, 0, 1e7) ?? 0 };
 }
 
 function power(b: Record<string, unknown>) {
