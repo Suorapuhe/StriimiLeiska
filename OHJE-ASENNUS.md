@@ -53,15 +53,16 @@ Avaa osoitteesi ja paina **Kirjaudu Kickillä**. Saat omat avaimesi ja osoitteet
 ## 5. Suojaa kotisi ennen ensimmäistä striimiä
 
 1. Suositus: lisää asetussivulla kotisi piilotettavaksi alueeksi. Ilman sitä kartan saa näkyviin napilla **Näytä kartta**, mutta katsojat näkevät myös kotisi. Kaupungissa vähintään 300 m, haja-asutusalueella vähintään 3 km.
-2. Valitse lähtöpaikan automaattinen piilotus. Se suojaa hotellin, jota et ole lisännyt.
-3. Tee testistriimi, jota muut eivät näe, ja kävele ulos alueelta ja takaisin.
+2. Valitse lähtöpaikan automaattinen piilotus. Se suojaa hotellin, jota et ole lisännyt. Kartta tulee näkyviin, kun lähdet alueelta tai painat **Näytä kartta**. Jos haluat kartan näkyviin aina heti, valitse **Pois päältä**.
+3. Valitse **Viive sekunteina**. Oletus on 0, eli katsojat näkevät paikkasi heti ja joku voi tulla luoksesi. Esimerkiksi 120 näyttää, missä olit kaksi minuuttia sitten.
+4. Tee testistriimi, jota muut eivät näe, ja kävele ulos alueelta ja takaisin.
 
 Katso [README](README.md#sijainnin-turvallisuus): mitä suoja tekee ja mitä se ei voi estää.
 
 Näin kartta suojaa lisäksi itse:
 
-- Lähtöpaikka piilotetaan, kun striimi alkaa.
-- Lopetuspaikka piilotetaan vähintään 500 metrin säteeltä, kun painat **Lopetus** tai kirjoitat `!stop`. Reitti pysähtyy siihen, joten kotimatka ei piirry lopetusruutuun. Jos perut lopetuksen, sama paikka pysyy piilossa noin puolitoista vuorokautta.
+- Lähtöpaikka piilotetaan, kun striimi alkaa, ellet ole ottanut piilotusta pois päältä.
+- Lopetuspaikka piilotetaan vähintään 500 metrin säteeltä, kun painat **Lopetus** tai kirjoitat `!stop`. Reitti pysähtyy siihen, joten kotimatka ei piirry lopetusruutuun. Jos perut lopetuksen, sama paikka pysyy piilossa noin puolitoista vuorokautta tai kunnes painat **Näytä kartta**. Jos lähtöpaikan piilotus on pois päältä, lopetuspaikka puuttuu vain lopetusruudusta.
 - Tämä ei auta, jos kävelet kotiin asti livenä ja kotisi puuttuu listalta: kartta näyttää sen ennen lopetusta. Lisää siksi koti aina listalle.
 
 ## Puhelimen sijainti: Android-sovellus
@@ -91,6 +92,7 @@ Jokainen kirjautunut kanava saa omat avaimet, asetukset, tason ja tiedot, eivät
 - **Chat ei reagoi:** paina asetussivulla **Tarkista Kick-yhteys**.
 - **"Kanava ei ole sallittujen listalla":** tarkista `ALLOWED_CHANNELS`.
 - **Chattiin ei voi kirjoittaa:** lisää Kick-sovelluksesi oikeuksiin `chat:write`, tallenna ja paina asetussivulla **Salli kirjoittaminen**.
+- **Kaupunki näkyy mutta kartta ei:** katso striimaajan näkymän ruutua **Kartta**. Jos siinä lukee "Paina Näytä kartta", lähtöpaikka on piilotettu itsestään: paina nappia **Näytä kartta**. Jos paikka on liian epätarkka, mene ulos tai ikkunan viereen.
 - **Sovellus ei löydä paikkaa:** mene ulos tai ikkunan viereen ja odota muutama minuutti. Tarkista, että sijainti on päällä ja sovelluksella on lupa tarkkaan sijaintiin. Laita puhelimen sijaintiasetuksista päälle **Googlen sijaintitarkkuus**.
 - **Avain vuoti:** paina **Vaihda kaikki avaimet**. Vanhat osoitteet lakkaavat heti.
 - **`!stop` ei lopeta lähetystä:** lähetät suoraan puhelimesta Kickiin, tai OBS-kytkentä puuttuu osoitteesta.

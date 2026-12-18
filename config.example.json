@@ -4,7 +4,7 @@
   "hiddenWidgets": [],
   "map": {
     "enabled": false,
-    "delaySeconds": 120,
+    "delaySeconds": 0,
     "decimals": 4,
     "privacyZones": []
   },

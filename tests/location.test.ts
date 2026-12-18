@@ -512,3 +512,61 @@ test('kaupunki tulee heti, mutta kartan viive pysyy, eikä tarkka uusin paikka v
   assert.deepEqual(engine.publicMap(120_000).position?.point, [25.5, 60.5], 'kartta on kaksi minuuttia jäljessä');
   for (const x of [engine.publicMap(120_000), engine.publicState(120_000), engine.dashboard(120_000), engine.location.live(120_000)]) assert.ok(!/60\.5022|60\.5011/.test(JSON.stringify(x)));
 });
+
+test('Näytä kartta pysyy näkyvissä, vaikka GPS heittää vanhojen aloitus- ja lopetuspaikkojen alueella', () => {
+  const north = (m: number) => 60.5 + m / 111_195, MIN = 60_000;
+  // Pahin mahdollinen siirto: alueiden reunat ovat eri kohdissa.
+  let i = 0; const seeds = [0, 0, 0.5, 1];
+  const g = setup(on({ startZoneM: 400 }), undefined, () => seeds[i++ % seeds.length]!).engine.location;
+  g.push(north(0), 25.5, 0); g.tick(0); g.finish(1000);
+  g.push(north(540), 25.5, 2000); g.finish(3000);
+  assert.equal(g.publicMap().position, null);
+  g.push(north(-490), 25.5, MIN); g.tick(MIN); g.open(MIN, true);
+  for (let t = MIN, n = 0; n < 60; n++, t += 30_000) {
+    g.push(north(-490 + (n % 2 ? 190 : 0)), 25.5, t); g.tick(t);
+    assert.ok(g.publicMap().position, `katosi ${n}. paikassa`);
+  }
+});
+
+test('yli kaksi tuntia vanha paikka ei vilahda kartalla, kun palvelin herää', () => {
+  const H = 3600_000, a = setup(on({ startZoneM: 400 }));
+  a.engine.location.open(0, true);
+  a.event({ type: 'location', lat: 60.5, lon: 25.5 }, 0); a.engine.tick(0);
+  assert.ok(a.engine.publicMap(0).position);
+  const b = setup(on({ startZoneM: 400 }), JSON.parse(JSON.stringify(a.engine.save())));
+  assert.ok(b.engine.publicMap(H).position, 'tuore paikka säilyy');
+  assert.equal(b.engine.publicMap(3 * H).position, null);
+});
+
+test('oletuksena kartta näyttää paikan heti, ja näkymä kertoo lähtöpaikan piilotuksesta', () => {
+  const g = setup({ map: { decimals: 5 } }).engine.location;
+  g.open(0); g.push(60.5, 25.5, 0); g.tick(0);
+  assert.equal(g.status(0), 'start'); assert.equal(g.publicMap().position, null);
+  g.open(1000, true); assert.ok(g.publicMap().position);
+  g.hideHere(2000, false); assert.equal(g.status(2000), 'private');
+});
+
+test('ilman automaattista piilotusta kartta näkyy heti myös lopetuksen jälkeen, mutta lopetusruutu ei näytä lähtö- tai lopetuspaikkaa', () => {
+  const at = (m: number) => 60.5 + m / 111_195, h = setup(on({ startZoneM: 0 })), g = h.engine.location;
+  let t = 0;
+  const go = (from: number, to: number) => { for (let m = from; m <= to; m += 50) { h.event({ type: 'location', lat: at(m), lon: 25.5 }, t += 10_000); h.engine.tick(t); } };
+  go(0, 5000); assert.ok(h.engine.publicMap(t).position);
+  h.say('o', '!stop', t, 'owner'); h.engine.tick(t);
+  const route = h.engine.publicMap(t).route.flat();
+  assert.ok(route.length > 10); assert.equal(h.engine.publicMap(t).position, null);
+  assert.ok(!route.some((p) => Math.abs(p[1] - at(0)) * 111_195 < 500 || Math.abs(p[1] - at(5000)) * 111_195 < 500));
+  h.say('o', '!start', t += 200_000, 'owner'); h.say('o', '!live', t, 'owner'); go(5000, 5100);
+  assert.ok(h.engine.publicMap(t).position, 'uusi striimi samasta paikasta'); assert.equal(g.status(t), 'visible');
+});
+
+test('asetusten tallennus ei pimennä karttaa, mutta uusi alue piilottaa heti', () => {
+  const save = (patch: object) => {
+    const a = setup(on()); a.event({ type: 'location', lat: 60.5, lon: 25.5 }, 0); a.engine.tick(0); assert.ok(a.engine.publicMap(0).position);
+    a.engine.location.reset();
+    const b = setup(on(patch), a.engine.save()); b.engine.takeOver(a.engine); b.engine.tick(1000);
+    return b.engine;
+  };
+  assert.ok(save({}).publicMap(1000).position);
+  assert.equal(save({ privacyZones: [{ lat: 60.5, lon: 25.5, radiusM: 300 }] }).publicMap(1000).position, null);
+  const late = save({ delaySeconds: 120 }); assert.equal(late.publicMap(1000).position, null); late.tick(120_000); assert.ok(late.publicMap(120_000).position);
+});

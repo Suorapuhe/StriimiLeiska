@@ -43,7 +43,8 @@ const commands: Record<string, Command> = {
     e.location.setHidden(args === 'hide');
     // Moderaattori ei voi avata karttaa, jota striimaaja ei ole itse avannut kertaakaan.
     if (args === 'show' && !e.location.enabled) { if (role !== 'owner') return 'Striimaajan pitää avata kartta ensin itse'; e.location.open(now); }
-    return args === 'hide' ? 'Kartta piilotettu' : 'Kartta näkyvissä';
+    if (args === 'hide') return 'Kartta piilotettu';
+    return ['private', 'start'].includes(e.location.status(now)) ? 'Kartta on päällä, mutta tämä paikka on suojattu. Paina striimaajan näkymässä Näytä kartta' : 'Kartta näkyvissä';
   },
 
   vote(e, args, now) {

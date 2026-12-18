@@ -200,6 +200,7 @@ export class Engine {
   /** Asetusten vaihto kesken striimin: siirtää myös sen, mitä ei tallenneta levylle. */
   takeOver(old: Engine) {
     for (const k of ['poll', 'kickPoll', 'kickPollAt', 'raids', 'obsLinked', 'fixAt', 'vote', 'early', 'voteFrom', 'tasksUntil', 'tasksAt', 'heart', 'steps', 'battery', 'net', 'gpsTrouble', 'chatLines', 'chatId', 'lastChat', 'appAt'] as const) (this as Record<string, unknown>)[k] = old[k];
+    this.location.takeOver(old.location);
   }
 
   /** Tieto tulee Kickin tapahtumasta tai minuutin välein tehtävästä tarkistuksesta (`polled`). */
@@ -564,7 +565,7 @@ export class Engine {
 
   publicMap(now: number): MapState {
     const map = this.location.publicMap();
-    return this.away(now, APP_GONE_MS) && !this.location.demoing ? { ...map, position: null } : map;
+    return (this.away(now, APP_GONE_MS) || this.location.expired(now)) && !this.location.demoing ? { ...map, position: null } : map;
   }
 }
 

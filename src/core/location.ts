@@ -69,6 +69,8 @@ const DEMO_WALK: Point[] = [[24.9507, 60.1693], [24.9511, 60.1697], [24.9515, 60
 const DEMO_STEP_MS = 3000;
 /** Striimi loppuu usein kotiin tai hotelliin, joten lopetuspaikka piilotetaan aina vähintään näin laajalta. */
 const END_RADIUS_M = 500;
+/** Sisällä GPS heittää tämän verran, joten saman paikan toinen piilotus poistuu samalla painalluksella. */
+const JITTER_M = 300;
 
 /**
  * Ainoa paikka, jonka läpi sijainti pääsee overlayhin.
@@ -179,7 +181,8 @@ export class LocationGate {
     this.save.showNext = p ? undefined : now;
     if (!p) return true;
     const places = this.save.safe?.length;
-    this.drop((z) => inZone(z.point, z.radiusM, z.seed, p), now);
+    // Aloitus ja lopetus jättävät päällekkäisiä alueita. Jos vain yksi poistuisi, kartta katoaisi heti, kun GPS heittää viereiselle.
+    if (this.isPrivate(p)) this.drop((z) => inZone(z.point, z.radiusM, z.seed, p, z.auto ? JITTER_M : 0) || distanceM(z.point, p) <= JITTER_M, now);
     // Viiveen jo odottanut paikka näkyy heti. Piilossa tai suojassa ollut kelpaa vain, jos puhelin on yhä samassa kohdassa.
     const secret = this.areaHidden || places !== this.save.safe?.length;
     if (!this.current && this.area && now - this.raw!.at <= FRESH_MS && (!secret || distanceM(this.area, p) <= SAME_PLACE_M)) this.release(this.area, this.areaAt, now);
@@ -189,11 +192,10 @@ export class LocationGate {
   /** Piilottaa paikan, jossa puhelin on nyt. Palauttaa false, jos tuoretta sijaintia ei ole. */
   hideHere(now: number, auto: boolean, area: keyof typeof SAFE_RADIUS_M = 'town'): boolean {
     const radiusM = auto ? this.cfg.startZoneM : SAFE_RADIUS_M[area];
-    if (auto && this.raw && now - (this.save.shownAt ?? -Infinity) < SHOWN_MS) {
+    if (auto && this.raw && now - this.raw.at <= FRESH_MS && (!radiusM || now - (this.save.shownAt ?? -Infinity) < SHOWN_MS)) {
       this.remember([{ point: this.raw.point, radiusM, seed: [this.random(), this.random()] }], now);
       return false;
     }
-    if (!radiusM) return false;
     if (!auto) this.save.shownAt = this.save.showNext = undefined;
     if (!this.raw || now - this.raw.at > FRESH_MS) { if (auto) this.save.hideNext = true; return false; }
     this.hideAt(this.raw.point, radiusM, now, auto);
@@ -203,7 +205,9 @@ export class LocationGate {
   /** Striimi loppuu: lopetuspaikka pois kartalta, vaikka sitä ei olisi lisätty asetuksiin tai GPS olisi jo hiljaa. */
   finish(now: number) {
     const last = this.raw?.point ?? this.save.route.at(-1)?.at(-1);
-    if (last) this.hideAt(last, Math.max(END_RADIUS_M, this.cfg.startZoneM), now, true);
+    // Jos striimaaja on ottanut automaattisen piilotuksen pois, lopetuspaikka poistuu vain lopetusruudusta, ei seuraavan striimin kartalta.
+    if (last && this.cfg.startZoneM) this.hideAt(last, Math.max(END_RADIUS_M, this.cfg.startZoneM), now, true);
+    else if (last) this.remember([{ point: last, radiusM: END_RADIUS_M, seed: [this.random(), this.random()] }], now);
     const past = this.save.past ?? [];
     this.prune((p) => past.some((z) => inZone(z.point, z.radiusM, z.seed, p)));
     this.cut();
@@ -231,11 +235,12 @@ export class LocationGate {
   }
 
   /** Striimaajalle kerrottava tila. Ei sisällä koordinaatteja. */
-  status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'soon' | 'visible' | 'last' {
+  status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'start' | 'soon' | 'visible' | 'last' {
     if (!this.enabled) return 'off';
     if (this.save.hidden) return 'hidden';
     if (!this.raw || now - this.raw.at > FRESH_MS) return this.current ? 'last' : 'nosignal';
-    if (this.isPrivate(this.raw.point)) return 'private';
+    const p = this.raw.point;
+    if (this.isPrivate(p)) return this.cfg.privacyZones.some((z, i) => inZone([z.lon, z.lat], z.radiusM, this.save.seeds[i] ?? [0, 0], p)) || this.save.safe?.some((z) => !z.auto && inZone(z.point, z.radiusM, z.seed, p)) ? 'private' : 'start';
     return this.current ? 'visible' : 'soon';
   }
   /** Vain sää- ja paikannimipalvelulle, joka pyöristää tämän noin kilometriin. */
@@ -271,6 +276,13 @@ export class LocationGate {
     this.cut();
   }
   get heardAt() { return this.raw?.at ?? null; }
+  /** Näin pitkän tauon jälkeen näkyvä paikka on vanha, ja seuraava paikka on uusi lähtöpaikka. */
+  expired(now: number) { return now - (this.save.heardAt ?? now) > NEW_START_MS; }
+  /** Asetusten tallennus ei saa pimentää karttaa. Paikka käy uudelleen läpi viiveen ja uudet alueet. */
+  takeOver(old: LocationGate) {
+    this.raw = old.raw; this.city = old.city; this.now = old.now;
+    if (old.raw) this.pending = [{ ...old.raw, ...(this.save.hidden ? { area: true } : {}) }];
+  }
 
   /** Näyttää kartan hetken keksityssä paikassa, jotta sen voi kokeilla myös kotona. */
   startDemo(now: number): boolean {
@@ -313,7 +325,7 @@ export class LocationGate {
       if (step >= DEMO_WALK.length || this.save.hidden) this.demo = null; else this.demo.step = Math.max(0, step);
     }
     // Näin pitkän tauon jälkeen striimi on yleensä ohi, ja seuraava paikka on uusi lähtöpaikka.
-    if (this.current && now - (this.save.heardAt ?? now) > NEW_START_MS) this.cut();
+    if (this.current && this.expired(now)) this.cut();
     if (this.save.lastAt && now - this.save.lastAt > ROUTE_TTL_MS && this.save.route.length) this.reset();
     if (this.save.safe?.some((z) => z.auto && now - z.at > SAFE_AUTO_TTL_MS)) this.save.safe = this.save.safe.filter((z) => !z.auto || now - z.at <= SAFE_AUTO_TTL_MS);
     if (this.save.past?.some((z) => now - z.at > SAFE_AUTO_TTL_MS)) this.save.past = this.save.past.filter((z) => now - z.at <= SAFE_AUTO_TTL_MS);
@@ -367,12 +379,12 @@ export class LocationGate {
   }
 }
 
-function inZone(center: Point, radiusM: number, [a, d]: [number, number], p: Point) {
+function inZone(center: Point, radiusM: number, [a, d]: [number, number], p: Point, margin = 0) {
   const shift = radiusM * (0.2 + 0.3 * d);
   const angle = a * 2 * Math.PI;
   const lat = center[1] + ((shift * Math.cos(angle)) / EARTH) * (180 / Math.PI);
   const lon = center[0] + ((shift * Math.sin(angle)) / (EARTH * Math.cos(rad(center[1])))) * (180 / Math.PI);
-  return distanceM([lon, lat], p) <= radiusM + shift + 10;
+  return distanceM([lon, lat], p) <= radiusM + shift + 10 + margin;
 }
 
 const num = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : undefined);

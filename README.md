@@ -95,6 +95,7 @@ Kopioi `config.example.json` nimelle `config.json` ja käynnistä komennolla `np
 - `taskSeconds` ja `taskCooldownSeconds`: kuinka kauan `!tasks` näyttää listan (30 s) ja moderaattorin jäähy (300 s)
 - `xp`: XP:n määrät, katso alta
 - `subathon`: ajat sekunteina. Oletuksena 500 Kicksiä, subi ja lahjasubi tuovat kukin 5 minuuttia.
+- `map.delaySeconds`: kartan viive sekunteina. 0 = ei viivettä (oletus).
 - `map.enabled`: kartta on oletuksena pois. Se vaatii vähintään yhden alueen kohtaan `map.privacyZones`, esimerkiksi `{ "lat": 60.1, "lon": 24.9, "radiusM": 500 }`.
 
 ## XP ja tasot
@@ -135,11 +136,11 @@ Kartta on aluksi pois. Se tulee näkyviin, kun painat striimaajan näkymässä *
 **Mitä suoja tekee**
 
 - Piilotetulla alueella koordinaatteja, reittiä ja nopeutta ei lähetetä overlayhin lainkaan. Kartta katoaa.
-- Striimin lähtöpaikka (koti, hotelli) piilotetaan itsestään, vaikka et olisi lisännyt sitä. Säde on valittavissa: kaupunki 400 m, haja-asutus 3 km.
+- Striimin lähtöpaikka (koti, hotelli) piilotetaan itsestään, vaikka et olisi lisännyt sitä. Kartta tulee näkyviin, kun lähdet alueelta tai painat **Näytä kartta**. Säde on valittavissa: kaupunki 400 m, haja-asutus 3 km tai pois päältä.
 - Striimaajan näkymän napit **Kaupunki 500 m** ja **Haja-asutus 3 km** piilottavat nykyisen paikan heti ja poistavat jo näkyneen reitin sieltä.
 - Alueen keskipiste siirretään satunnaisesti, joten kotia ei voi laskea kohdasta, jossa kartta katoaa.
 - Kompassi ja nopeus näkyvät aina, mutta piilotetulla alueella molemmat ovat nollassa. Käännöksistä ja nopeudesta voisi muuten laskea reitin ovelle.
-- Kartta näkyy oletuksena 120 sekunnin viiveellä. Kaupunki ja sää tulevat heti, joten katsojat näkevät, milloin vaihdat kaupunkia.
+- **Kartassa ei ole oletuksena viivettä.** Katsojat näkevät tarkan paikkasi heti, joten joku voi tulla luoksesi kesken striimin. Voit itse laittaa viiveen asetussivun kohdasta **Viive sekunteina**. Esimerkiksi 120 näyttää, missä olit kaksi minuuttia sitten. Kaupunki ja sää tulevat aina heti.
 - Kartta tarvitsee vähintään 200 metrin tarkkuuden. Epätarkempi paikka kelpaa vain kaupunkiin ja säähän.
 - Jos GPS katkeaa, kartta jää viimeiseen paikkaan enintään 2 tunniksi. Jos puhelimelta ei kuulu mitään, kartta poistuu 30 minuutissa.
 - Sovelluksen **Lopeta** ja striimaajan näkymän **Lopeta keräys** poistavat kaikki tiedot ruudulta heti. Jos pakotat sovelluksen kiinni painamatta Lopeta, kartta voi näkyä vielä 30 minuuttia.

@@ -19,7 +19,8 @@ export const configSchema = z.strictObject({
   hiddenWidgets: z.array(z.string()).default([]),
   map: z.strictObject({
     enabled: z.boolean().default(false),
-    delaySeconds: seconds.default(120),
+    /** Striimaaja valitsee viiveen itse. 0 = kartta näyttää paikan heti */
+    delaySeconds: seconds.default(0),
     /** 4 desimaalia on noin 10 metriä */
     decimals: z.number().int().min(2).max(6).default(4),
     privacyZones: z.array(zone).default([]),

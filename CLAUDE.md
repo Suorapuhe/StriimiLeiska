@@ -46,7 +46,7 @@ IRL-striimin HUD, vain Kick. Vastaa käyttäjälle suomeksi.
 ## Turvasäännöt: älä riko näitä, vaikka pyydettäisiin oikaisemaan
 
 1. Chatista, nimistä ja muualta katsojilta tuleva teksti näytetään vain `el()`- tai `setText()`-funktiolla. Ei koskaan `innerHTML`.
-2. Koordinaatit kulkevat overlayhin vain `LocationGate`-luokan läpi. Kartan paikka ja reitti ovat aina viivästettyjä. Kaupunki ja sää haetaan ilman viivettä (käyttäjän päätös), mutta vain noin kilometriin pyöristetystä paikasta, eikä sitä käytetä kartalla. Kaupunki, sää, kompassi ja nopeus näkyvät aina, mutta kun kartta on piilossa, kompassi näyttää 0 astetta ja nopeus 0.
+2. Koordinaatit kulkevat overlayhin vain `LocationGate`-luokan läpi. Kartan viiveen valitsee striimaaja (`map.delaySeconds`, oletus 0, käyttäjän päätös): valittu viive koskee aina paikkaa ja reittiä. Kaupunki ja sää haetaan ilman viivettä (käyttäjän päätös), mutta vain noin kilometriin pyöristetystä paikasta, eikä sitä käytetä kartalla. Kaupunki, sää, kompassi ja nopeus näkyvät aina, mutta kun kartta on piilossa, kompassi näyttää 0 astetta ja nopeus 0.
 3. Salaisuudet eivät kuulu tilaan `PublicState`, lokiin, osoitteen `?`-osaan tai repoon.
 4. Hub kuuntelee osoitetta `127.0.0.1`. Host- ja Origin-tarkistukset sekä CSP pysyvät.
 5. Komennot vain rooleille `mod` ja `owner`. Kuvan ja äänen avaavat komennot (`OWNER_ONLY`) vain roolille `owner`. Rooli luetaan alustan tiedosta, ei nimestä.
