@@ -236,3 +236,19 @@ test('komentolistassa ovat kaikki komennot, ja jokainen listattu komento tunneta
   say('o', '!addgoal a', 0, 'owner');
   for (const c of listed) assert.notEqual(say('o', c, 0, 'owner'), null, c);
 });
+
+test('testinapit näyttävät ilmoituksen, mutta eivät muuta lukuja', () => {
+  const { engine, say } = setup({ goals: [{ target: 100, label: 'x' }] });
+  const numbers = () => { const { feed, ...s } = engine.save() as unknown as Record<string, unknown>; return JSON.stringify(s); };
+  const before = numbers(), shown: string[] = [];
+  (engine as unknown as { onEffect: (e: { type: string }) => void }).onEffect = (e) => { shown.push(e.type); };
+  for (const t of ['follow', 'sub', 'gift', 'kicks', 'raid', 'kickpoll']) assert.match(engine.test(t, 0), /lähetetty/);
+  assert.deepEqual(shown, Array(5).fill('alert'));
+  assert.equal(numbers(), before);
+  assert.equal(engine.publicState(0).slot!.options[0]!.percent, 75);
+  assert.match(engine.test('kickpoll', 1), /jo ruudulla/);
+  assert.equal(engine.test('hakkeri', 1), 'Tuntematon testi');
+  engine.tick(21_000); engine.tick(60_000);
+  assert.equal(engine.publicState(60_000).slot, null);
+  assert.ok(say('o', '!poll A? x, y', 60_000, 'owner'));
+});

@@ -4,6 +4,8 @@ Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, k�
 
 **[Avaa ohjesivu](https://suorapuhe.github.io/StriimiLeiska/)**: asennus vaihe kerrallaan, oma striimipalvelin, striimireppu, KickBot ja striimipäivän lista.
 
+**[Lataa Android-sovellus](https://github.com/Suorapuhe/StriimiLeiska/releases/latest/download/StriimiLeiska.apk)** (Android 12 tai uudempi)
+
 [![Asenna Cloudflareen](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Suorapuhe/StriimiLeiska)
 
 ![StriimiLeiska ruudulla: kompassi, kartta, sää, subigoal, syke ja XP](docs/kuvat/hud.webp)
@@ -22,7 +24,7 @@ Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, k�
 | Tieto | Lähde | Hinta |
 |---|---|---|
 | Chat, seuraajat, subit, lahjasubit, Kicksit, katsojat | Kickin virallinen rajapinta | ilmainen |
-| Kickin oma `/poll` ja raidit | KickBotin valmis ilmainen widget, [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta) | ilmainen, valinnainen |
+| Kickin oma `/poll` ja raidit | Ilmainen silta KickBotin kautta, [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta) | ilmainen, valinnainen |
 | Kartta | OpenFreeMap ja OpenStreetMap | ilmainen |
 | Kaupunki ja sää | Nominatim ja Open-Meteo | ilmainen, ei-kaupalliseen käyttöön |
 | Sijainti, akku, askeleet ja syke | oma puhelin ja kello | ilmainen |

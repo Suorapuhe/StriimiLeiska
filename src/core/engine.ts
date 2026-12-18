@@ -362,12 +362,33 @@ export class Engine {
   }
   private support(now: number, kind: Alert['kind'], name: string, text: string) {
     this.location.addPin();
+    this.show(now, kind, name, text);
+  }
+  private show(now: number, kind: Alert['kind'], name: string, text: string) {
     const item = { id: (this.feed[0]?.id ?? 0) + 1, kind, name: clean(name, 25) || 'Tuntematon', text, at: now };
     this.feed = [item, ...this.feed].slice(0, FEED_SIZE);
     this.alert(kind, name, text);
   }
 
   effect(e: Effect) { this.onEffect(e); }
+
+  /** Striimaajan testinapit: näyttää saman kuin oikea tapahtuma, mutta ei muuta lukuja, XP:tä tai kärkilistoja. */
+  test(name: string, now: number): string {
+    const who = 'Testi';
+    switch (name) {
+      case 'follow': this.alert('follow', who, 'uusi seuraaja'); break;
+      case 'raid': this.alert('raid', who, 'raidi, 42 katsojaa'); break;
+      case 'sub': this.show(now, 'sub', who, 'uusi subi'); break;
+      case 'gift': this.show(now, 'gift', who, 'lahjoitti 10 subia'); break;
+      case 'kicks': this.show(now, 'kicks', who, '500 Kicksiä'); break;
+      case 'kickpoll':
+        if (this.kickPoll || this.poll) return 'Polli on jo ruudulla. Odota, että se loppuu.';
+        this.kickPoll = new KickPoll({ id: 'testi', source: 'panel', type: 'kickpoll', at: now, title: 'Toimiiko testi?', remaining: 20, duration: 20, show: 5, options: [{ name: 'Kyllä', votes: 3 }, { name: 'Ei', votes: 1 }] }, now);
+        break;
+      default: return 'Tuntematon testi';
+    }
+    return 'Testi lähetetty. Katso overlayta.';
+  }
 
   get micMuted() { return this.micManual || this.scene !== 'live'; }
 

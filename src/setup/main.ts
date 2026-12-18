@@ -140,15 +140,23 @@ function obsOverlay(base: string) {
     const names = mics.value.split(',').map((s) => s.trim()).filter(Boolean).join(',');
     return password.value && names ? `${base}&obs=${encodeURIComponent(password.value)}&mic=${encodeURIComponent(names)}` : base;
   };
+  // Kertoo heti, jos toinen kenttä puuttuu. Muuten OBS jäisi huomaamatta kytkemättä.
+  const status = el('p');
+  const check = () => {
+    const ready = url() !== base;
+    status.textContent = ready ? 'Valmis: kopioi osoite ja vaihda se OBS:n selainlähteeseen.' : password.value || mics.value ? 'Täytä molemmat kentät.' : 'Ilman näitä overlay näkyy, mutta mikkiä ja lähetystä ei voi ohjata.';
+  };
+  for (const i of [password, mics]) i.addEventListener('input', check);
+  check();
   return secret('Overlay OBS:ään', 'Lisää selainlähteeksi koossa 1920 x 1080. Täytä kentät ennen kopiointia, niin mikki mykistyy tauolla ja !start sekä !stop ohjaavat lähetystä. Salasanaa ei tallenneta eikä lähetetä meille.', url,
     field('OBS:n WebSocket-salasana', password, 'OBS: Työkalut > WebSocket-palvelimen asetukset. Ota palvelin käyttöön, portti 4455.'),
-    field('Mykistettävän äänilähteen nimi', mics, 'Täsmälleen kuten OBS:n äänimikserissä. Useampi pilkulla.'));
+    field('Mykistettävän äänilähteen nimi', mics, 'Täsmälleen kuten OBS:n äänimikserissä. Useampi pilkulla.'), status);
 }
 
 function kickbot(url: string) {
   const zip = el('a', '', 'Lataa widget (zip)');
   zip.href = '/kickbot-silta.zip'; zip.download = '';
-  return secret('KickBot: Kickin pollit ja raidit', 'Vapaaehtoinen. Helpoin tapa saada Kickin /poll ruudulle on KickBotin valmis Kick Poll -widget, eikä se tarvitse tätä. Tämä on niille, jotka haluavat pollin StriimiLeiskan tyylillä ja ilmoituksen raideista. Ohje on ohjesivulla Botti ja klipit.', url, zip);
+  return secret('KickBot: Kickin pollit ja raidit', 'Tuo Kickin oman /poll-pollin ja raidit overlayhin. Lataa widget, tuo se KickBotiin, liitä tämä osoite sen asetukseen ja lisää widget OBS:ään. Ohje on ohjesivulla Botti ja klipit. Avaimella voi lähettää vain pollin ja raidin.', url, zip);
 }
 
 function signedIn(me: Me) {

@@ -34,8 +34,7 @@ function send(m: { type: string; [k: string]: unknown }): boolean {
   if (!online) { $('reply').textContent = 'EI MENNYT PERILLE: yhteys on poikki. Yritä hetken päästä uudelleen.'; return false; }
   $('reply').textContent = 'Lähetetään…';
   socket(m);
-  if (m.type === 'test') $('reply').textContent = '';
-  else waiting = setTimeout(() => { $('reply').textContent = 'EI VASTAUSTA: tarkista ruudulta, menikö käsky perille.'; }, 4000);
+  waiting = setTimeout(() => { $('reply').textContent = 'EI VASTAUSTA: tarkista ruudulta, menikö käsky perille.'; }, 4000);
   return true;
 }
 const command = (text: string) => send({ type: 'command', text });
@@ -65,7 +64,7 @@ function renderMic(alarms: string[]) {
   const now = { unknown: link === 'none' ? 'OBS puuttuu' : 'Ei vahvistettu', off: 'Mikki mykkä', on: 'Mikki auki' }[level];
   $('mic').className = level;
   $('mic').setAttribute('aria-pressed', String(manual));
-  $('mic').replaceChildren(el('b', '', now), el('span', '', link === 'none' ? 'Mikkiä ei voi ohjata' : manual ? 'Avaa painamalla' : want ? 'Aukeaa, kun kuva aukeaa' : 'Mykistä painamalla'));
+  $('mic').replaceChildren(el('b', '', now), el('span', '', link === 'none' ? 'Lisää OBS:n salasana asetussivulla' : manual ? 'Avaa painamalla' : want ? 'Aukeaa, kun kuva aukeaa' : 'Mykistä painamalla'));
   if (want && link === 'none') alarms.push('Mykistä mikki itse, OBS puuttuu');
   else if (want && level !== 'off') alarms.push('Mikki voi olla auki!');
   else if (!want && level === 'off') alarms.push('Mikki on mykkä OBS:ssä');
@@ -103,7 +102,7 @@ function render() {
     ['Katsojat', k?.viewers != null ? number(k.viewers) : '–', !k ? 'Kick ei kytketty' : k.live ? 'Live' : 'Ei livenä', k?.live ? 'good' : 'idle'],
     ['Tilaajat', k?.subs != null ? number(k.subs) : '–', state.goal ? `Subigoalissa ${number(state.goal.current)}` : 'Ei subigoalia', 'idle'],
     ['Akku', b ? `${b.percent} %` : '–', !b ? 'Ei tietoa' : b.charging === null ? 'Laturi ei tiedossa' : b.charging ? 'Latautuu' : 'Ei laturissa', !b ? 'idle' : b.percent <= 20 || b.charging === false ? 'bad' : 'good'],
-    ['Kartta', PLACE[dash.location][0], dash.location === 'private' ? 'Suojattu alue' : dash.location === 'hidden' ? 'Piilotit itse' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
+    ['Kartta', PLACE[dash.location][0], dash.location === 'off' ? 'Piilota koti asetuksissa' : dash.location === 'private' ? 'Suojattu alue' : dash.location === 'hidden' ? 'Piilotit itse' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
     ['Puhelin', ago(dash.phoneAt), 'GPS ja akku', link(dash.phoneAt, 3 * 60_000)],
     ['Kello', state.health.heartRate ? `${state.health.heartRate} bpm` : ago(dash.watchAt), 'Syke ja askeleet', link(dash.watchAt, 20 * 60_000)],
     ['Kick', k ? (k.ok ? 'Kunnossa' : 'Ei vastaa') : '–', k?.lastAt ? `Tapahtuma ${Date.now() - k.lastAt < 60_000 ? 'äsken' : ago(k.lastAt)}` : 'Ei tapahtumia', !k ? 'idle' : k.ok ? 'good' : 'bad'],
@@ -155,7 +154,7 @@ const GROUPS: [string, [string, string][]][] = [
   ['Äänestykset', [['1/2-äänestys', '!vote'], ['Lopeta 1/2', '!vote stop'], ['Lopeta polli', '!poll stop']]],
   ['Subathon', [['Aloita', '!subathon start'], ['Tauko', '!subathon pause'], ['Jatka', '!subathon resume'], ['+10 min', '!subathon add 10'], ['Happy hour x2', '!happyhour2'], ['Happy hour pois', '!happyhour off'], ['Pois', '!subathon off']]],
 ];
-const DEMO: [string, string][] = [['Seuraaja', 'follow'], ['Subi', 'sub'], ['10 lahjasubia', 'gift'], ['Raidi', 'raid'], ['Kicksit', 'kicks'], ['Kick-polli', 'kickpoll']];
+const TESTS: [string, string][] = [['Seuraaja', 'follow'], ['Subi', 'sub'], ['10 lahjasubia', 'gift'], ['Raidi', 'raid'], ['Kicksit', 'kicks'], ['Kick-polli', 'kickpoll']];
 const DEMO_COMMANDS: [string, string][] = [['Nollaa XP', '!xp 0'], ['Polli', '!poll Minne seuraavaksi? | Kauppahalli | Satama | Suomenlinna']];
 
 function button(label: string, run: () => void) {
@@ -172,9 +171,11 @@ function buttons(demo: boolean) {
   };
   const groups = GROUPS.map(([t, items]) => group(t, items.map(([l, c]) => [l, () => command(c)])));
   groups[0]!.append(fix, button('Poista suojat', () => { if (confirm('Poistetaanko itse piilotetut paikat? Kartta voi taas näyttää ne.')) send({ type: 'showplaces' }); }));
-  if (demo) groups.push(group('Demo', [
-    ...DEMO.map(([l, name]): [string, () => void] => [l, () => send({ type: 'test', name })]),
-    ...DEMO_COMMANDS.map(([l, c]): [string, () => void] => [l, () => command(c)]),
-  ]));
+  const tests = group(demo ? 'Demo' : 'Testaa ilmoitukset', [
+    ...TESTS.map(([l, name]): [string, () => void] => [l, () => send({ type: 'test', name })]),
+    ...(demo ? DEMO_COMMANDS : []).map(([l, c]): [string, () => void] => [l, () => command(c)]),
+  ]);
+  if (!demo) tests.append(el('p', '', 'Näkyy overlayssa nimellä Testi. Ei muuta subigoalia, XP:tä tai kärkilistoja. Katsojat näkevät testin, jos olet livenä.'));
+  groups.push(tests);
   $('groups').replaceChildren(...groups);
 }

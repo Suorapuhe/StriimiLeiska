@@ -21,7 +21,7 @@ export interface RoomOptions {
   kick?: () => Dashboard['kick'];
   /** Tietokoneen hubin oma OBS-yhteys. Pilvessä tieto tulee overlaylta. */
   mic?: () => MicReport | null;
-  /** Vain demotilassa: paneelin testinapit */
+  /** Vain demotilassa: testinapit muuttavat myös lukuja */
   onTest?: (name: string, now: number) => void;
 }
 
@@ -106,7 +106,11 @@ export class Room {
           : gate.hideHere(now, false, area) ? `Paikka piilotettu vähintään ${area === 'rural' ? '3 kilometrin' : '500 metrin'} säteellä, ja reitti poistettu alueelta`
             : this.o.engine().config.map.enabled ? 'Puhelimelta ei ole tuoretta sijaintia. Piilota kartta varmuuden vuoksi: !map hide' : 'Kartta on pois päältä asetuksissa, joten sijaintia ei näytetä';
         socket.send(JSON.stringify({ type: 'reply', text }));
-      } else if (msg.type === 'test' && typeof msg.name === 'string') this.o.onTest?.(msg.name, now);
+      } else if (msg.type === 'test' && typeof msg.name === 'string') {
+        if (this.o.onTest) this.o.onTest(msg.name, now);
+        const reply = this.o.onTest ? 'Testi lähetetty' : this.o.engine().test(msg.name, now);
+        socket.send(JSON.stringify({ type: 'reply', text: reply }));
+      }
       else return;
       this.broadcast(now);
     };

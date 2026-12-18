@@ -75,6 +75,7 @@ section button { margin: 0 8px 8px 0; }
 .panel input { background: var(--bg); border: 0; border-radius: 10px; color: inherit; font-size: 20px; }
 .panel input::placeholder { color: #8b9aa8; }
 .panel section:not(.talk, .secret), #groups section { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+#groups section p { grid-column: 1 / -1; margin: 0; }
 .panel section h2 { grid-column: 1 / -1; margin-bottom: 2px; }
 .panel section button { margin: 0; }
 .panel .talk h2 { margin-bottom: 10px; }

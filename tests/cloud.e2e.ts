@@ -160,6 +160,12 @@ test('live katkeaa: kello seis, jatkuu itse, ja asetusten tallennus ei hävitä 
   await o.until(() => o.state().theme === 'yo');
   assert.equal(o.state().subathon.pausedLeftMs, left);
   assert.ok(o.state().slot, 'polli jatkuu');
+  // Testinappi toimii vain striimaajan avaimella.
+  const alerts = () => o.messages.filter((m) => m.type === 'effect' && m.effect.alert?.name === 'Testi').length;
+  o.ws.send(JSON.stringify({ type: 'test', name: 'raid' }));
+  c.ws.send(JSON.stringify({ type: 'test', name: 'follow' }));
+  await o.until(() => alerts());
+  assert.equal(alerts(), 1);
   await live(true);
   await o.until(() => o.state().subathon.endsAt && !o.state().subathon.offline);
   c.ws.send(JSON.stringify({ type: 'command', text: '!subathon off' }));
