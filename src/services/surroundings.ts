@@ -20,6 +20,48 @@ export function weatherText(code: number): string {
   return 'ukkosta';
 }
 
+type Weather = { tempC: number; text: string; tz: string | null };
+type Place = { city: string; country: string };
+
+function openMeteo(v: unknown): Weather | null {
+  const w = v as { timezone?: string; current?: { temperature_2m?: number; weather_code?: number } };
+  const { temperature_2m: tempC, weather_code: code } = w.current ?? {};
+  return typeof tempC === 'number' && typeof code === 'number' ? { tempC, text: weatherText(code), tz: w.timezone ?? null } : null;
+}
+
+/** Norjan ilmatieteen laitoksen sanat. Järjestys ratkaisee: "rainshowers" ennen sanaa "rain". */
+const MET_WORDS: [string, string][] = [
+  ['thunder', 'ukkosta'], ['sleetshowers', 'räntäkuuroja'], ['sleet', 'räntää'], ['snowshowers', 'lumikuuroja'], ['snow', 'lumisadetta'],
+  ['rainshowers', 'sadekuuroja'], ['rain', 'sadetta'], ['fog', 'sumua'], ['clearsky', 'selkeää'], ['fair', 'puolipilvistä'], ['partlycloudy', 'puolipilvistä'], ['cloudy', 'pilvistä'],
+];
+function metNo(v: unknown): Weather | null {
+  type Hour = { data?: { instant?: { details?: { air_temperature?: number } }; next_1_hours?: { summary?: { symbol_code?: string } } } };
+  const d = (v as { properties?: { timeseries?: Hour[] } }).properties?.timeseries?.[0]?.data;
+  const tempC = d?.instant?.details?.air_temperature, symbol = d?.next_1_hours?.summary?.symbol_code ?? '';
+  const text = MET_WORDS.find(([word]) => symbol.includes(word))?.[1];
+  return typeof tempC === 'number' && text ? { tempC, text, tz: null } : null;
+}
+
+function nominatim(v: unknown): Place | null {
+  const a = (v as { address?: Record<string, string> }).address;
+  const city = a?.city ?? a?.town ?? a?.village ?? a?.municipality ?? a?.county ?? a?.state;
+  return city && a?.country ? { city, country: a.country } : null;
+}
+function photon(v: unknown): Place | null {
+  const p = (v as { features?: { properties?: Record<string, string> }[] }).features?.[0]?.properties;
+  const city = p?.city ?? (p?.type === 'city' ? p.name : undefined) ?? p?.county ?? p?.state;
+  return city && p?.country ? { city, country: p.country } : null;
+}
+
+/** Ensimmäinen vastaus, joka kelpaa. Virhe tai outo vastaus siirtyy seuraavaan. */
+async function first<T>(...tries: (() => Promise<T | null>)[]): Promise<T | null> {
+  for (const run of tries) {
+    const r = await run().catch(() => null);
+    if (r) return r;
+  }
+  return null;
+}
+
 /**
  * Paikannimi ja sää ilmaisista palveluista. Piste on viivästetty,
  * ja palveluille lähtee se vain noin kilometrin tarkkuudella. Katsojille näkyy kaupunki, maa ja sää.
@@ -43,20 +85,17 @@ export class Surroundings {
       return r.json();
     };
     try {
-      // Toisen palvelun katko ei estä toista.
-      const [w, p] = await Promise.allSettled([
-        get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&timezone=auto`),
-        get(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2&zoom=10&accept-language=fi`),
+      // Pilvessä moni käyttäjä jakaa saman osoitteen, joten palvelu voi torjua pyynnön. Silloin kysytään varapalvelulta.
+      const [weather, place] = await Promise.all([
+        first(() => get(`https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}&current=temperature_2m,weather_code&timezone=auto`).then(openMeteo),
+          () => get(`https://api.met.no/weatherapi/locationforecast/2.0/compact?lat=${lat}&lon=${lon}`).then(metNo)),
+        first(() => get(`https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lon}&format=jsonv2&zoom=10&accept-language=fi`).then(nominatim),
+          () => get(`https://photon.komoot.io/reverse?lat=${lat}&lon=${lon}&limit=1`).then(photon)),
       ]);
-      const weather = w.status === 'fulfilled' ? (w.value as { timezone?: string; current?: { temperature_2m?: number; weather_code?: number } }) : null;
-      const a = p.status === 'fulfilled' ? (p.value as { address?: Record<string, string> }).address : null;
-      const city = a?.city ?? a?.town ?? a?.village ?? a?.municipality ?? a?.county ?? a?.state;
-      if (city && a?.country) this.onEvent({ type: 'place', city, country: a.country, tz: weather?.timezone ?? null });
-      const { temperature_2m: tempC, weather_code: code } = weather?.current ?? {};
-      const gotWeather = typeof tempC === 'number' && typeof code === 'number';
+      if (place) this.onEvent({ type: 'place', ...place, tz: weather?.tz ?? null });
       // Katkon jälkeen yritetään pian uudelleen eikä vasta vartin päästä.
-      this.failed = !city || !gotWeather;
-      if (gotWeather) this.onEvent({ type: 'weather', tempC, text: weatherText(code) });
+      this.failed = !place || !weather;
+      if (weather) this.onEvent({ type: 'weather', tempC: weather.tempC, text: weather.text });
     } finally { this.busy = false; }
   }
 }

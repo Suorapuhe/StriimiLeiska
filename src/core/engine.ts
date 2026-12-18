@@ -488,7 +488,7 @@ export class Engine {
   dashboard(now: number): Omit<Dashboard, 'overlays' | 'kick' | 'mic' | 'botAt'> {
     return {
       chat: this.chatLines, missions: this.missions, location: this.location.status(now), safePlaces: this.location.safePlaces,
-      phoneAt: this.location.heardAt ?? this.battery?.at ?? null, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
+      phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, areaReady: this.location.areaPoint !== null, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
     };
   }
 

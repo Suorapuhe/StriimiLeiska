@@ -111,6 +111,10 @@ export interface Dashboard {
   location: 'off' | 'hidden' | 'nosignal' | 'private' | 'visible';
   safePlaces: number;
   phoneAt: number | null;
+  /** Viimeisin kelvollinen GPS-paikka */
+  gpsAt: number | null;
+  /** Onko paikka jo käytössä kaupunkia ja säätä varten, vai odottaako se viivettä */
+  areaReady: boolean;
   watchAt: number | null;
   /** KickBotin widget ilmoittautui viimeksi */
   botAt: number | null;

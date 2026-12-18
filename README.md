@@ -26,7 +26,7 @@ Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, k�
 | Chat, seuraajat, subit, lahjasubit, Kicksit, katsojat | Kickin virallinen rajapinta | ilmainen |
 | Kickin oma `/poll` ja raidit | Ilmainen silta KickBotin kautta, [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta) | ilmainen, valinnainen |
 | Kartta | OpenFreeMap ja OpenStreetMap | ilmainen |
-| Kaupunki ja sää | Nominatim ja Open-Meteo | ilmainen, ei-kaupalliseen käyttöön |
+| Kaupunki ja sää | Nominatim ja Open-Meteo, varalla Photon ja MET Norway | ilmainen, Open-Meteo ei-kaupalliseen käyttöön |
 | Sijainti, akku, askeleet ja syke | oma puhelin ja kello | ilmainen |
 
 Ainoa rahalahja on Kicks. Muita lahjoituspalveluja ei käytetä.
@@ -144,7 +144,7 @@ Livesijainti on oikea riski. Lue tämä ennen kuin kytket kartan päälle.
 
 - Kuva paljastaa usein enemmän kuin kartta: kadunnimet, talot ja näkymä ikkunasta. Käytä `!brb`-ruutua kodin lähellä.
 - Kaupunki ja sää näkyvät aina. Hyvin pienellä paikkakunnalla jo nimi voi riittää.
-- Sää- ja paikannimipalvelut (Open-Meteo, OpenStreetMap) saavat sijainnin noin kilometrin tarkkuudella.
+- Sää- ja paikannimipalvelut (Open-Meteo, MET Norway, OpenStreetMap ja Photon) saavat sijainnin noin kilometrin tarkkuudella.
 - Karttakuvat haetaan OpenFreeMapista, joten se näkee, mitä aluetta katsotaan.
 - Reitti poistuu 12 tunnin kuluttua viimeisestä sijainnista ohjelman ollessa käynnissä.
 
@@ -158,4 +158,4 @@ npm run check
 
 ## Lisenssi
 
-Koodi on [MIT](LICENSE). Säätiedot: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), ilmainen ei-kaupalliseen käyttöön. Karttatiedot ja paikannimet: © OpenMapTiles, © OpenStreetMap-tekijät. Fontti: Barlow Condensed (SIL OFL).
+Koodi on [MIT](LICENSE). Säätiedot: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), ilmainen ei-kaupalliseen käyttöön, ja [MET Norway](https://api.met.no) (CC BY 4.0). Karttatiedot ja paikannimet: © OpenMapTiles, © OpenStreetMap-tekijät. Fontti: Barlow Condensed (SIL OFL).

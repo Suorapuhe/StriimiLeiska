@@ -113,3 +113,16 @@ test('lahjasubit: yksi ilmoitus lahjoittajasta, eikä saajia ilmoiteta', () => {
   assert.equal(gate.hold(renewal, 0), false, 'jatkuva subi näkyy heti');
   assert.equal(gate.hold(parseKick('channel.followed', 'F', { ...b, follower: who(5, 'x') })!, 0), false);
 });
+
+test('paikka ja sää varapalveluista, kun ensimmäiset torjuvat pyynnön', async () => {
+  const events: object[] = [], urls: string[] = [];
+  const s = new Surroundings(async (url) => {
+    urls.push(url);
+    if (url.includes('photon')) return Response.json({ features: [{ properties: { type: 'street', name: 'Testitie', city: 'Petäjävesi', country: 'Suomi' } }] });
+    if (url.includes('met.no')) return Response.json({ properties: { timeseries: [{ data: { instant: { details: { air_temperature: -4 } }, next_1_hours: { summary: { symbol_code: 'lightsnowshowers_night' } } } }] } });
+    return new Response('', { status: 429 });
+  }, (e) => events.push(e), 'testi');
+  await s.tick([25.39876, 62.29654], 0);
+  assert.deepEqual(events, [{ type: 'place', city: 'Petäjävesi', country: 'Suomi', tz: null }, { type: 'weather', tempC: -4, text: 'lumikuuroja' }]);
+  assert.ok(urls.length === 4 && urls.every((u) => u.includes('=62.30&') && /lon=25\.40(&|$)/.test(u) || u.includes('longitude=25.40&')), 'varapalvelutkin saavat vain karkean paikan');
+});

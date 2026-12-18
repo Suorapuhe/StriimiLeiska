@@ -274,3 +274,12 @@ test('laturi ja mobiiliyhteys tulevat myös ilman GPS-paikkaa', () => {
   assert.equal(info(100_000).net!.stale, true);
   assert.equal(info(700_000).net, null);
 });
+
+test('striimaajan näkymä erottaa puhelimen yhteyden ja GPS:n', () => {
+  const { engine, event } = setup(on());
+  event({ type: 'phone', battery: 80, charging: true, net: 'Wi-Fi', signal: 4 }, 1000);
+  assert.deepEqual([engine.dashboard(1000).phoneAt, engine.dashboard(1000).gpsAt, engine.dashboard(1000).areaReady], [1000, null, false]);
+  event({ type: 'location', lat: 60.2, lon: 24.9 }, 2000);
+  event({ type: 'phone', battery: 80 }, 200_000); engine.tick(200_000);
+  assert.deepEqual([engine.dashboard(200_000).phoneAt, engine.dashboard(200_000).gpsAt, engine.dashboard(200_000).areaReady], [200_000, 2000, true]);
+});

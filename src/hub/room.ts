@@ -151,7 +151,7 @@ export class Room {
     const round = (t: number | null) => t && Math.floor(t / 10_000) * 10_000;
     const d = this.o.engine().dashboard(now), kick = this.o.kick?.() ?? null;
     return {
-      ...d, mic: this.mic(), phoneAt: round(d.phoneAt), watchAt: round(d.watchAt), botAt: round(this.botAt), kick: kick && { ...kick, lastAt: round(kick.lastAt) },
+      ...d, mic: this.mic(), phoneAt: round(d.phoneAt), gpsAt: round(d.gpsAt), watchAt: round(d.watchAt), botAt: round(this.botAt), kick: kick && { ...kick, lastAt: round(kick.lastAt) },
       overlays: [...this.clients].filter((c) => c.role === 'overlay').length,
     };
   }
