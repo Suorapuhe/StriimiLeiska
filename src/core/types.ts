@@ -122,8 +122,6 @@ export interface Dashboard {
   gpsTrouble: GpsTrouble | null;
   /** Saako näkymästä kirjoittaa Kickin chattiin */
   chatWrite: boolean;
-  /** Onko paikka jo käytössä kaupunkia ja säätä varten, vai odottaako se viivettä */
-  areaReady: boolean;
   watchAt: number | null;
   /** KickBotin widget ilmoittautui viimeksi */
   botAt: number | null;

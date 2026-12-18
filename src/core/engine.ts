@@ -542,7 +542,7 @@ export class Engine {
   dashboard(now: number): Omit<Dashboard, 'overlays' | 'kick' | 'mic' | 'botAt' | 'chatWrite' | 'mapBroken'> {
     return {
       chat: this.chatLines, missions: this.missions, location: this.away(now, APP_GONE_MS) && ['visible', 'last'].includes(this.location.status(now)) ? 'nosignal' : this.location.status(now), safePlaces: this.location.safePlaces,
-      phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, gpsTrouble: this.gpsTrouble, collecting: this.collecting, areaReady: this.location.areaPoint !== null, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
+      phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, gpsTrouble: this.gpsTrouble, collecting: this.collecting, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
     };
   }
 

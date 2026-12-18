@@ -127,7 +127,6 @@ function gpsNote() {
   if (t?.why === 'weak' && state!.info.place) return `Kartalle liian epätarkka${t.meters ? `, ${t.meters} m` : ''}`;
   if (!at || Date.now() - at > 3 * 60_000) return t ? TROUBLE[t.why] + (t.why === 'weak' && t.meters ? `, ${t.meters} m` : '') : at ? `GPS katkesi, ${ago(at)}` : 'Puhelin ei saa GPS-paikkaa';
   if (state!.info.weather && state!.info.place) return state!.info.weather;
-  if (!dash!.areaReady) return 'GPS toimii, odotetaan viivettä';
   return state!.info.place ? 'GPS toimii, sää haetaan' : 'GPS toimii, paikkaa haetaan';
 }
 

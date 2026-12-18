@@ -63,8 +63,8 @@ async function first<T>(...tries: (() => Promise<T | null>)[]): Promise<T | null
 }
 
 /**
- * Paikannimi ja sää ilmaisista palveluista. Piste on viivästetty,
- * ja palveluille lähtee se vain noin kilometrin tarkkuudella. Katsojille näkyy kaupunki, maa ja sää.
+ * Paikannimi ja sää ilmaisista palveluista. Palveluille lähtee piste vain
+ * noin kilometrin tarkkuudella. Katsojille näkyy kaupunki, maa ja sää.
  */
 export class Surroundings {
   private last: { point: Point; at: number } | null = null;

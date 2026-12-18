@@ -140,7 +140,7 @@ Kartta on aluksi pois. Se tulee näkyviin, kun painat striimaajan näkymässä *
 - Striimaajan näkymän napit **Kaupunki, 500 m** ja **Haja-asutus, 3 km** piilottavat nykyisen paikan heti ja poistavat jo näkyneen reitin sieltä.
 - Alueen keskipiste siirretään satunnaisesti, joten kotia ei voi laskea kohdasta, jossa kartta katoaa.
 - Kompassi ja nopeus näkyvät aina, mutta piilotetulla alueella molemmat ovat nollassa. Käännöksistä ja nopeudesta voisi muuten laskea reitin ovelle.
-- Sijainti näkyy oletuksena 120 sekunnin viiveellä.
+- Kartta näkyy oletuksena 120 sekunnin viiveellä. Kaupunki ja sää tulevat heti, joten katsojat näkevät, milloin vaihdat kaupunkia.
 
 **Mitä se ei voi estää**
 
