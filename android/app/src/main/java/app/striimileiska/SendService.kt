@@ -33,6 +33,9 @@ class SendService : Service() {
     @Volatile private var beat: Int? = null
     private var sentFix: Location? = null
     private var sentAt = 0L
+    private var statusAt = 0L
+    private var told: Messages.Phone? = null
+    private var network: Network? = null
     private var stepsAt = 0L
 
     private val listener = object : LocationListener {
@@ -67,6 +70,7 @@ class SendService : Service() {
         locations.requestLocationUpdates(provider, request, mainExecutor, listener)
 
         if (belt != null) heart = Heart(this, belt.first) { beat = it }.also { it.connect() }
+        network = Network(this)
         val hub = Hub(address)
         val steps = if (vault.steps && Steps.available(this)) Steps(this) else null
         worker = Executors.newSingleThreadScheduledExecutor().also {
@@ -80,11 +84,15 @@ class SendService : Service() {
         val l = fix
         // Paikallaan riittää harvempi viesti: se säästää akkua ja Cloudflaren ilmaista päivärajaa.
         val moved = l != null && (sentFix == null || l.distanceTo(sentFix!!) > 4)
-        if (l != null && now - l.time < 60_000 && (moved || now - sentAt > 30_000)) {
-            val (battery, charging) = battery()
-            if (report(hub.post("/api/location", Messages.location(l.latitude, l.longitude, l.accuracy, l.time, battery, charging)))) {
-                sentFix = l; sentAt = now; Status.sentAt = now
+        val phone = phone()
+        val changed = phone.charging != told?.charging || phone.net != told?.net
+        if (l != null && now - l.time < 60_000 && (moved || changed || now - sentAt > 30_000)) {
+            if (report(hub.post("/api/location", Messages.location(l.latitude, l.longitude, l.accuracy, l.time, phone)))) {
+                sentFix = l; sentAt = now; statusAt = now; told = phone; Status.sentAt = now
             }
+        } else if (changed || now - statusAt > 30_000) {
+            // Sisällä GPS voi puuttua. Laturi ja yhteys lähtevät silti, ja laturin muutos heti.
+            if (report(hub.post("/api/location", Messages.status(phone)))) { statusAt = now; told = phone }
         }
         beat?.let { beat = null; report(hub.post("/api/health", Messages.heart(it))) }
         if (steps != null && now - stepsAt > 3 * 60_000) {
@@ -103,6 +111,12 @@ class SendService : Service() {
     }
 
     private fun report(result: Status.Net): Boolean { Status.net = result; return result == Status.Net.OK }
+
+    private fun phone(): Messages.Phone {
+        val (battery, charging) = battery()
+        val (net, signal) = network?.read() ?: (null to null)
+        return Messages.Phone(battery, charging, net, signal)
+    }
 
     private fun battery(): Pair<Int?, Boolean?> {
         val i = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED)) ?: return null to null
@@ -124,6 +138,7 @@ class SendService : Service() {
     override fun onDestroy() {
         getSystemService(LocationManager::class.java).removeUpdates(listener)
         heart?.close()
+        network?.close()
         worker?.shutdownNow()
         wake?.let { if (it.isHeld) it.release() }
         Status.running = false

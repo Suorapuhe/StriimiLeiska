@@ -14,13 +14,25 @@ export default {
     const weather = el('span', 'weather'), place = el('span', 'place'), time = el('span', 'num');
     const fill = el('i'), percent = el('span', 'num'), bolt = icon('bolt', BOLT), unplugged = icon('unplugged', PLUG, 'M3 3l18 18');
     const battery = el('span', 'battery', el('span', 'cell', fill), percent, bolt, unplugged);
-    const box = el('div', 'plate infobar', time, place, weather, battery);
+    const bars = [1, 2, 3, 4].map(() => el('i')), netName = el('span', 'num');
+    const net = el('span', 'net', el('span', 'bars', ...bars), netName);
+    const box = el('div', 'plate infobar', time, place, weather, net, battery);
     root.append(box);
     return {
       state({ info }) {
         show(weather, !!info.weather); setText(weather, info.weather ?? '');
         show(place, !!info.place); setText(place, info.place ?? '');
         setText(time, new Intl.DateTimeFormat('fi-FI', { hour: '2-digit', minute: '2-digit', timeZone: info.tz ?? undefined }).format(new Date()));
+        show(net, !!info.net);
+        if (info.net) {
+          const { type, bars: n, stale } = info.net;
+          setText(netName, type ?? '');
+          show(netName, !!type);
+          // Katkennut yhteys näyttää tyhjät palkit eikä vanhaa lukemaa.
+          bars.forEach((b, i) => b.classList.toggle('on', !stale && i < (n ?? 0)));
+          show(bars[0]!.parentElement!, n !== null || stale);
+          net.classList.toggle('lost', stale || n === 0);
+        }
         show(battery, !!info.battery);
         if (!info.battery) return;
         const b = info.battery;

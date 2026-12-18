@@ -1,6 +1,6 @@
 import type { Engine } from '../core/engine';
 import { parseHealth } from '../core/health';
-import { parsePhone } from '../core/location';
+import { parsePhone, parseStatus } from '../core/location';
 import { clean } from '../core/text';
 import { parseKickbot } from '../kick/kickbot';
 import type { Dashboard, Effect } from '../core/types';
@@ -39,6 +39,8 @@ export class Room {
     if (h) this.input({ type: 'health', ...h }, now);
   }
   phone(body: unknown, now: number) {
+    const s = parseStatus(body, now);
+    if (s) this.input({ type: 'phone', ...s }, now);
     const p = parsePhone(body, now);
     if (p) this.input({ type: 'location', ...p }, now);
   }

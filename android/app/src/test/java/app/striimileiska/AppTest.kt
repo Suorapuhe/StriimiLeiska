@@ -28,9 +28,16 @@ class AppTest {
         for (bad in listOf(p(), p(0), p(0b100, 72), p(1, 72), p(0, 0), p(1, 0, 4))) assertNull(bad)
     }
 
+    @Test fun `verkon laji ja palkit`() {
+        assertEquals("4G", Network.name(13, 0)); assertEquals("5G", Network.name(13, 3)); assertEquals("5G", Network.name(20, 0)); assertNull(Network.name(0, 0))
+        assertEquals(4, Network.wifiBars(-50)); assertEquals(0, Network.wifiBars(-95)); assertNull(Network.wifiBars(Int.MIN_VALUE))
+    }
+
     @Test fun `viestit ovat hubin muodossa`() {
-        val l = JSONObject(Messages.location(60.1, 24.9, 5f, 1_800_000_000_999, 80, null))
-        assertEquals(1_800_000_000L, l.getLong("tst")); assertEquals(80, l.getInt("battery")); assertFalse(l.has("charging"))
+        val l = JSONObject(Messages.location(60.1, 24.9, 5f, 1_800_000_000_999, Messages.Phone(80, null, "5G", 3)))
+        assertEquals(1_800_000_000L, l.getLong("tst")); assertEquals(80, l.getInt("battery")); assertFalse(l.has("charging")); assertEquals("5G", l.getString("net")); assertEquals(3, l.getInt("signal"))
+        val s = JSONObject(Messages.status(Messages.Phone(80, true, null, null)))
+        assertFalse(s.has("lat")); assertEquals(true, s.getBoolean("charging")); assertFalse(s.has("net"))
         assertEquals("""{"daily_totals":[{"date":"2026-12-18","steps":9000}]}""", JSONObject(Messages.steps("2026-12-18", 9000)).toString().replace("""{"steps":9000,"date":"2026-12-18"}""", """{"date":"2026-12-18","steps":9000}"""))
     }
 }

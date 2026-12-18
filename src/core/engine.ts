@@ -6,9 +6,11 @@ import { KickPoll, percents, type Ballot, type ChatPoll, type Player } from './p
 import { Subathon, type SubathonSave } from './subathon';
 import { clean } from './text';
 import { Xp, type XpKind, type XpSave } from './xp';
-import type { Alert, ChatLine, Dashboard, Effect, FeedItem, MapState, PublicState, Scene, StreamEvent } from './types';
+import type { NetType, Alert, ChatLine, Dashboard, Effect, FeedItem, MapState, PublicState, Scene, StreamEvent } from './types';
 
 const BATTERY_STALE_MS = 10 * 60_000;
+/** Sovellus lähettää vähintään puolen minuutin välein, joten pidempi tauko tarkoittaa katkosta. */
+const NET_STALE_MS = 90_000, NET_HIDE_MS = 10 * 60_000;
 const HEART_STALE_MS = 20_000;
 const HEART_HIDE_MS = 3 * 60_000;
 const STEPS_HIDE_MS = 12 * 3600_000;
@@ -111,6 +113,7 @@ export class Engine {
   private heart: { bpm: number; at: number } | null = null;
   private steps: { count: number; date: string; at: number } | null = null;
   private seen: Set<string>;
+  private net: { type: NetType | null; bars: number | null; at: number } | null = null;
   private battery: { percent: number; charging: boolean | null; at: number } | null = null;
   /** Vain muistissa: chattia ei tallenneta levylle. */
   private chatLines: ChatLine[] = [];
@@ -167,7 +170,7 @@ export class Engine {
   }
   /** Asetusten vaihto kesken striimin: siirtää myös sen, mitä ei tallenneta levylle. */
   takeOver(old: Engine) {
-    for (const k of ['poll', 'kickPoll', 'kickPollAt', 'raids', 'obsLinked', 'fixAt', 'vote', 'tasksUntil', 'tasksAt', 'heart', 'steps', 'battery', 'chatLines', 'chatId', 'lastChat'] as const) (this as Record<string, unknown>)[k] = old[k];
+    for (const k of ['poll', 'kickPoll', 'kickPollAt', 'raids', 'obsLinked', 'fixAt', 'vote', 'tasksUntil', 'tasksAt', 'heart', 'steps', 'battery', 'net', 'chatLines', 'chatId', 'lastChat'] as const) (this as Record<string, unknown>)[k] = old[k];
   }
 
   /** Tieto tulee Kickin tapahtumasta tai minuutin välein tehtävästä tarkistuksesta (`polled`). */
@@ -274,10 +277,12 @@ export class Engine {
         break;
       }
       case 'location':
-        if (e.battery !== undefined && e.battery >= 0 && e.battery <= 100) {
-          this.battery = { percent: Math.round(e.battery), charging: e.charging ?? null, at: now };
-        }
+        this.setBattery(e.battery, e.charging, now);
         this.location.push(e.lat, e.lon, now);
+        break;
+      case 'phone':
+        this.setBattery(e.battery, e.charging, now);
+        if (e.net || e.signal !== undefined) this.net = { type: e.net ?? null, bars: e.signal ?? null, at: now };
         break;
       case 'live': this.setLive(e.on, now); break;
       case 'health':
@@ -346,6 +351,10 @@ export class Engine {
       this.alert('goal', 'Tehtävä suoritettu', m.text);
       this.earn('goal', reward);
     } else if (this.config.xp.enabled) { this.xp.remove(reward); this.streamXp = Math.max(0, this.streamXp - reward); }
+  }
+
+  private setBattery(percent: number | undefined, charging: boolean | undefined, now: number) {
+    if (percent !== undefined && percent >= 0 && percent <= 100) this.battery = { percent: Math.round(percent), charging: charging ?? null, at: now };
   }
 
   private earn(kind: XpKind, amount: number, inStream = true) {
@@ -452,6 +461,7 @@ export class Engine {
       info: {
         weather: this.weather && now - this.weather.at < WEATHER_HIDE_MS ? this.weather.text : null, tz: this.place?.tz ?? null,
         place: this.place ? `${this.place.city}, ${this.place.country}` : null,
+        net: this.net && now - this.net.at < NET_HIDE_MS ? { type: this.net.type, bars: this.net.bars, stale: now - this.net.at > NET_STALE_MS } : null,
         battery: this.battery && {
           percent: this.battery.percent, charging: this.battery.charging, stale: now - this.battery.at > BATTERY_STALE_MS,
         },

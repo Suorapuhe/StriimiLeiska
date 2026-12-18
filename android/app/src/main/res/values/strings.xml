@@ -18,7 +18,7 @@
     <string name="forget">Poista osoite puhelimesta</string>
     <string name="forget_text">Sovellus lopettaa lähettämisen ja unohtaa avaimet.</string>
     <string name="delete">Poista</string>
-    <string name="location">Sijainti ja akku</string>
+    <string name="location">Sijainti, akku ja yhteys</string>
     <string name="steps">Askeleet</string>
     <string name="heart">Syke Bluetoothilla</string>
     <string name="off">Pois päältä</string>

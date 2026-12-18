@@ -1,5 +1,5 @@
 import type { Config } from './config';
-import type { MapState, Point } from './types';
+import { NET_TYPES, type MapState, type NetType, type Point } from './types';
 
 const EARTH = 6_371_000;
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -291,8 +291,24 @@ export function parsePhone(body: unknown, now: number) {
   if (sent !== undefined && now - sent * 1000 > 2 * 60_000) return null;
   // Hyvin epätarkka paikka (esim. mastosta) hyppisi kartalla.
   if ((num(b.acc, 0, 1e7) ?? 0) > 200) return null;
+  return { lat, lon, ...power(b) };
+}
+
+function power(b: Record<string, unknown>) {
   const battery = num(b.battery, 0, 100) ?? num(b.batt, 0, 100);
   // Jos laturia ei tiedetä, sitä ei arvata.
   const charging = typeof b.charging === 'boolean' ? b.charging : b.bs === 1 ? false : b.bs === 2 || b.bs === 3 ? true : undefined;
-  return { lat, lon, ...(battery === undefined ? {} : { battery }), ...(charging === undefined ? {} : { charging }) };
+  return { ...(battery === undefined ? {} : { battery }), ...(charging === undefined ? {} : { charging }) };
+}
+
+/** Akku, laturi ja yhteys samasta viestistä. Kelpaa myös ilman sijaintia tai epätarkan sijainnin kanssa. */
+export function parseStatus(body: unknown, now: number): { battery?: number; charging?: boolean; net?: NetType; signal?: number } | null {
+  if (!body || typeof body !== 'object') return null;
+  const b = body as Record<string, unknown>;
+  if (b._type !== undefined && b._type !== 'location') return null;
+  const sent = num(b.tst, 0, 1e11);
+  if (sent !== undefined && now - sent * 1000 > 2 * 60_000) return null;
+  const net = NET_TYPES.find((n) => n === b.net), signal = num(b.signal, 0, 4);
+  const status = { ...power(b), ...(net ? { net } : {}), ...(signal === undefined ? {} : { signal: Math.round(signal) }) };
+  return Object.keys(status).length ? status : null;
 }

@@ -5,9 +5,19 @@ import org.json.JSONObject
 
 /** Viestien muoto on sama kuin hubin jäsentimissä: src/core/location.ts ja src/core/health.ts */
 object Messages {
-    fun location(lat: Double, lon: Double, accuracy: Float, atMs: Long, battery: Int?, charging: Boolean?): String =
-        JSONObject().put("lat", lat).put("lon", lon).put("acc", accuracy.toDouble()).put("tst", atMs / 1000)
-            .apply { battery?.let { put("battery", it) }; charging?.let { put("charging", it) } }.toString()
+    /** Puhelimen tila. net on 2G, 3G, 4G, 5G tai Wi-Fi ja signal 0–4. Tuntematon jätetään pois. */
+    data class Phone(val battery: Int?, val charging: Boolean?, val net: String?, val signal: Int?)
+
+    fun location(lat: Double, lon: Double, accuracy: Float, atMs: Long, phone: Phone): String =
+        JSONObject().put("lat", lat).put("lon", lon).put("acc", accuracy.toDouble()).put("tst", atMs / 1000).with(phone).toString()
+
+    /** Sama ilman paikkaa: laturi ja yhteys näkyvät myös sisällä, missä GPS ei toimi. */
+    fun status(phone: Phone): String = JSONObject().with(phone).toString()
+
+    private fun JSONObject.with(p: Phone) = apply {
+        p.battery?.let { put("battery", it) }; p.charging?.let { put("charging", it) }
+        p.net?.let { put("net", it) }; p.signal?.let { put("signal", it) }
+    }
 
     fun steps(date: String, count: Long): String =
         JSONObject().put("daily_totals", JSONArray().put(JSONObject().put("date", date).put("steps", count))).toString()

@@ -1,5 +1,5 @@
-.infobar { position: absolute; left: 50%; top: calc(var(--top) + 6px); transform: translateX(-50%); display: flex; padding: 14px 20px; --shape: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%); font-size: 34px; font-weight: 600; white-space: nowrap; }
-.infobar > span { padding: 0 22px; border-left: 2px solid var(--track); }
+.infobar { position: absolute; left: 50%; top: calc(var(--top) + 6px); transform: translateX(-50%); display: flex; padding: 14px 12px; --shape: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%); font-size: 30px; font-weight: 600; white-space: nowrap; }
+.infobar > span { padding: 0 15px; border-left: 2px solid var(--track); }
 .infobar > span:first-child { border: 0; }
 .battery { display: flex; align-items: center; gap: 12px; }
 .battery.low { color: var(--hi); }
@@ -20,3 +20,11 @@
 .cell { width: 44px; height: 22px; border: 3px solid currentColor; border-radius: 5px; padding: 2px; position: relative; }
 .cell::after { content: ''; position: absolute; right: -8px; top: 4px; width: 4px; height: 8px; background: currentColor; }
 .cell i { display: block; height: 100%; background: currentColor; }
+.net { display: flex; align-items: center; gap: 10px; }
+.bars { display: flex; align-items: flex-end; gap: 4px; height: 26px; }
+.bars i { width: 7px; height: 8px; background: currentColor; opacity: .3; }
+.bars i:nth-child(2) { height: 14px; }
+.bars i:nth-child(3) { height: 20px; }
+.bars i:nth-child(4) { height: 26px; }
+.bars i.on { opacity: 1; }
+.net.lost .bars i { background: #ff5a5a; opacity: .8; }

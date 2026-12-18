@@ -19,6 +19,8 @@ type Payload =
   | { type: 'kickpoll'; at: number; title: string; options: PollOption[]; remaining: number | null; duration: number | null; show: number | null }
   | { type: 'kickpollend'; at: number }
   | { type: 'location'; lat: number; lon: number; battery?: number; charging?: boolean }
+  /** Akku, laturi ja mobiiliyhteys. Tulee myös silloin, kun GPS ei toimi. */
+  | { type: 'phone'; battery?: number; charging?: boolean; net?: NetType; signal?: number }
   /** Lähetys alkoi tai päättyi Kickissä */
   | { type: 'live'; on: boolean }
   | { type: 'health'; heartRate?: number; steps?: number; date?: string }
@@ -30,6 +32,9 @@ export type StreamEvent = { id: string; source: Source } & Payload;
 
 export type Alert =
   | { kind: 'follow' | 'sub' | 'gift' | 'raid' | 'kicks' | 'goal'; name: string; text: string };
+
+export const NET_TYPES = ['2G', '3G', '4G', '5G', 'Wi-Fi'] as const;
+export type NetType = (typeof NET_TYPES)[number];
 
 export type Effect = { type: 'alert'; alert: Alert }
   | { type: 'xp'; amount: number; kind: 'steps' | 'sub' | 'kicks' | 'goal' } | { type: 'level'; level: number }
@@ -66,6 +71,8 @@ export interface PublicState {
   info: {
     weather: string | null; place: string | null; tz: string | null;
     battery: { percent: number; charging: boolean | null; stale: boolean } | null;
+    /** Puhelimen yhteys. `bars` 0–4. Operaattorin tai verkon nimeä ei kerrota. */
+    net: { type: NetType | null; bars: number | null; stale: boolean } | null;
   };
   /** Kompassin suunta. null = sijainti ei ole käytössä */
   heading: number | null;

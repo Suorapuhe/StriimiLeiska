@@ -43,6 +43,7 @@ export class Demo {
     const t = (this.walked++ / 90) % WALK.length;
     const a = WALK[Math.floor(t)]!, b = WALK[(Math.floor(t) + 1) % WALK.length]!, f = t % 1;
     this.send({ type: 'location', lon: a[0] + (b[0] - a[0]) * f, lat: a[1] + (b[1] - a[1]) * f, battery: this.battery }, now);
+    this.send({ type: 'phone', net: '5G', signal: 3 }, now);
   }
 
   everySecond(now: number) {

@@ -1,3 +1,4 @@
+import { parseStatus } from '../src/core/location';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { HOME, setup } from './helpers';
@@ -259,4 +260,17 @@ test('testikartta näyttää vain keksityn paikan ja loppuu itsestään', () => 
   assert.match(engine.test('map', 9000), /piilotettu/);
   say('o', '!map show', 10_000, 'owner'); engine.test('map', 10_000); engine.tick(60_000);
   assert.deepEqual([engine.publicMap().position, engine.save().location?.route], [null, []]);
+});
+
+test('laturi ja mobiiliyhteys tulevat myös ilman GPS-paikkaa', () => {
+  assert.deepEqual(parseStatus({ battery: 80, charging: true, net: '5G', signal: 3 }, 0), { battery: 80, charging: true, net: '5G', signal: 3 });
+  assert.deepEqual(parseStatus({ lat: 60, lon: 24, acc: 3000, battery: 80, charging: false }, 0), { battery: 80, charging: false }, 'epätarkka paikka');
+  for (const bad of [null, {}, { net: '<b>', signal: 9 }, { net: 'Operaattori Oy' }, { battery: 50, tst: 0, _type: 'location' }]) assert.equal(parseStatus(bad, 1e9), null);
+  const { engine, event } = setup(on());
+  event({ type: 'phone', battery: 80, charging: false, net: '4G', signal: 2 }, 0);
+  event({ type: 'phone', battery: 80, charging: true }, 5000);
+  const info = (t: number) => engine.publicState(t).info;
+  assert.deepEqual([info(5000).battery!.charging, info(5000).net], [true, { type: '4G', bars: 2, stale: false }]);
+  assert.equal(info(100_000).net!.stale, true);
+  assert.equal(info(700_000).net, null);
 });
