@@ -20,7 +20,7 @@ type Payload =
   | { type: 'kickpollend'; at: number }
   | { type: 'location'; lat: number; lon: number; battery?: number; charging?: boolean }
   /** Akku, laturi ja mobiiliyhteys. Tulee myös silloin, kun GPS ei toimi. */
-  | { type: 'phone'; battery?: number; charging?: boolean; net?: NetType; signal?: number }
+  | { type: 'phone'; battery?: number; charging?: boolean; net?: NetType; signal?: number; gps?: GpsTrouble }
   /** Lähetys alkoi tai päättyi Kickissä */
   | { type: 'live'; on: boolean }
   | { type: 'health'; heartRate?: number; steps?: number; date?: string }
@@ -108,11 +108,18 @@ export interface Dashboard {
   chat: ChatLine[];
   /** Kaikki tehtävät, myös silloin kun lista ei näy katsojille */
   missions: PublicState['missions'];
-  location: 'off' | 'hidden' | 'nosignal' | 'private' | 'visible';
+  /** soon = puhelin on suojan ulkopuolella, mutta viive ei ole vielä kulunut, joten katsojat eivät näe karttaa */
+  location: 'off' | 'hidden' | 'nosignal' | 'private' | 'soon' | 'visible';
+  /** Jokin auki oleva overlay ei pysty piirtämään karttaa */
+  mapBroken: boolean;
   safePlaces: number;
   phoneAt: number | null;
   /** Viimeisin kelvollinen GPS-paikka */
   gpsAt: number | null;
+  /** Puhelimen kertoma syy, jos se ei saa paikkaa */
+  gpsTrouble: GpsTrouble | null;
+  /** Saako näkymästä kirjoittaa Kickin chattiin */
+  chatWrite: boolean;
   /** Onko paikka jo käytössä kaupunkia ja säätä varten, vai odottaako se viivettä */
   areaReady: boolean;
   watchAt: number | null;
@@ -137,3 +144,6 @@ export interface MapState {
   route: Point[][];
   pins: { point: Point }[];
 }
+
+/** off = sijainti pois päältä, weak = liian epätarkka, saver = virransäästö esti, none = puhelin ei anna paikkaa */
+export interface GpsTrouble { why: 'off' | 'weak' | 'saver' | 'none'; meters: number | null }

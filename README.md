@@ -65,7 +65,7 @@ Sama lista on striimaajan näkymässä kohdassa **Kaikki komennot**. Vain striim
 | `!tasks`, `!tasks hide` | Näyttää tehtävät 30 sekuntia tai piilottaa ne. Moderaattori voi näyttää ne uudelleen 5 minuutin päästä, striimaaja milloin vain. |
 | `!goal1done`, `!goal1undo`, `!goal1remove` | Merkitsee tehdyksi (+250 XP), peruu (ottaa XP:n pois) tai poistaa |
 | `!map hide`, `!map show` | Piilottaa tai näyttää kartan. Kaupunki, sää, kompassi ja nopeus näkyvät silti, mutta kompassi ja nopeus ovat nollassa. |
-| `!vote`, `!vote 60`, `!vote stop` | 1/2-äänestys |
+| `!vote`, `!vote 60`, `!vote stop` | 1/2-äänestys. Alkaa myös itsestään, kun kolme eri katsojaa kirjoittaa 1 tai 2 |
 | `!poll Minne? Satama, Tori` | Polli, chat vastaa A, B, C |
 | `!start`, `!live`, `!brb`, `!stop` | Aloitus, kuva auki, tauko ja lopetus. Mikki on mykkä aina, kun kuva on piilossa. |
 | `!mute`, `!unmute` | Mikki mykäksi tai auki. Sama iso nappi on striimaajan näkymässä (näppäin M). Vaatii OBS-kytkennän. |
@@ -146,6 +146,7 @@ Livesijainti on oikea riski. Lue tämä ennen kuin kytket kartan päälle.
 - Kaupunki ja sää näkyvät aina. Hyvin pienellä paikkakunnalla jo nimi voi riittää.
 - Sää- ja paikannimipalvelut (Open-Meteo, MET Norway, OpenStreetMap ja Photon) saavat sijainnin noin kilometrin tarkkuudella.
 - Karttakuvat haetaan OpenFreeMapista, joten se näkee, mitä aluetta katsotaan.
+- Lupa kirjoittaa chattiin on vapaaehtoinen. Jos annat sen, avain säilyy omassa Cloudflaressasi ja striimaajan näkymän osoitteella voi kirjoittaa nimelläsi. Luvan voi poistaa asetussivulta.
 - Reitti poistuu 12 tunnin kuluttua viimeisestä sijainnista ohjelman ollessa käynnissä.
 
 ## Muokkaaminen

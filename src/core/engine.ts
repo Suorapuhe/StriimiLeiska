@@ -2,11 +2,11 @@ import { commandAllowed, runCommand } from './commands';
 import type { Config } from './config';
 import { Board, type BoardSave } from './leaderboard';
 import { LocationGate, type LocationSave } from './location';
-import { KickPoll, percents, type Ballot, type ChatPoll, type Player } from './polls';
+import { Ballot, KickPoll, percents, type ChatPoll, type Player } from './polls';
 import { Subathon, type SubathonSave } from './subathon';
 import { clean } from './text';
 import { Xp, type XpKind, type XpSave } from './xp';
-import type { NetType, Alert, ChatLine, Dashboard, Effect, FeedItem, MapState, PublicState, Scene, StreamEvent } from './types';
+import type { GpsTrouble, NetType, Alert, ChatLine, Dashboard, Effect, FeedItem, MapState, PublicState, Scene, StreamEvent } from './types';
 
 const BATTERY_STALE_MS = 10 * 60_000;
 /** Sovellus lähettää vähintään puolen minuutin välein, joten pidempi tauko tarkoittaa katkosta. */
@@ -19,6 +19,7 @@ const MAX_SEEN = 5000;
 const FEED_SIZE = 3;
 const WEATHER_HIDE_MS = 3 * 3600_000;
 const CHAT_LINES = 40;
+const EARLY_VOTE_MS = 20_000, VOTE_REST_MS = 20_000;
 /** Kickin rajapinta voi kertoa vanhaa tietoa hetken, joten yksi "ei livenä" -vastaus ei vielä riitä. */
 const LIVE_DOUBT_MS = 90_000;
 /** Näin pitkän katkon jälkeen kyse on uudesta striimistä eikä pätkineestä yhteydestä. */
@@ -116,6 +117,9 @@ export class Engine {
   private net: { type: NetType | null; bars: number | null; at: number } | null = null;
   private battery: { percent: number; charging: boolean | null; at: number } | null = null;
   /** Vain muistissa: chattia ei tallenneta levylle. */
+  private early = new Map<string, { player: Player; text: string; at: number }>();
+  private voteFrom = 0;
+  private gpsTrouble: GpsTrouble | null = null;
   private chatLines: ChatLine[] = [];
   private chatId = 0;
   private place: { city: string; country: string; tz: string | null } | null = null;
@@ -170,7 +174,7 @@ export class Engine {
   }
   /** Asetusten vaihto kesken striimin: siirtää myös sen, mitä ei tallenneta levylle. */
   takeOver(old: Engine) {
-    for (const k of ['poll', 'kickPoll', 'kickPollAt', 'raids', 'obsLinked', 'fixAt', 'vote', 'tasksUntil', 'tasksAt', 'heart', 'steps', 'battery', 'net', 'chatLines', 'chatId', 'lastChat'] as const) (this as Record<string, unknown>)[k] = old[k];
+    for (const k of ['poll', 'kickPoll', 'kickPollAt', 'raids', 'obsLinked', 'fixAt', 'vote', 'early', 'voteFrom', 'tasksUntil', 'tasksAt', 'heart', 'steps', 'battery', 'net', 'gpsTrouble', 'chatLines', 'chatId', 'lastChat'] as const) (this as Record<string, unknown>)[k] = old[k];
   }
 
   /** Tieto tulee Kickin tapahtumasta tai minuutin välein tehtävästä tarkistuksesta (`polled`). */
@@ -278,11 +282,13 @@ export class Engine {
       }
       case 'location':
         this.setBattery(e.battery, e.charging, now);
+        this.gpsTrouble = null;
         this.location.push(e.lat, e.lon, now);
         break;
       case 'phone':
         this.setBattery(e.battery, e.charging, now);
         if (e.net || e.signal !== undefined) this.net = { type: e.net ?? null, bars: e.signal ?? null, at: now };
+        this.gpsTrouble = e.gps ?? null;
         break;
       case 'live': this.setLive(e.on, now); break;
       case 'health':
@@ -313,7 +319,7 @@ export class Engine {
     if (text.startsWith('!')) {
       const allowed = commandAllowed(text, e.user.role);
       const reply = allowed ? runCommand(this, text, now, e.user.role) : null;
-      // Chattiin ei kirjoiteta mitään, joten vastaus näkyy striimaajan näkymässä viestin alla.
+      // Komennon vastausta ei kirjoiteta chattiin, joten se näkyy striimaajan näkymässä viestin alla.
       const line = this.chatLines.at(-1), note = allowed === false ? 'Ei lupaa tähän komentoon' : reply;
       if (line && note && e.source !== 'panel') this.chatLines = [...this.chatLines.slice(0, -1), { ...line, reply: note }];
       return reply;
@@ -321,8 +327,23 @@ export class Engine {
     this.countChat(player, now);
     // Numerot kuuluvat 1/2-äänestykselle ja kirjaimet pollille. Molemmat voivat olla auki yhtä aikaa.
     if (this.vote && this.vote.removeAt === null && now < this.vote.endsAt && this.vote.ballot.cast(player, text)) return null;
+    if (this.autoVote(player, text, now)) return null;
     this.poll?.chat(player, text, now);
     return null;
+  }
+
+  /** Äänestys alkaa itsestään, kun tarpeeksi moni eri katsoja vastaa numerolla lyhyen ajan sisällä. Aloittaneet äänet lasketaan mukaan. */
+  private autoVote(player: Player, text: string, now: number): boolean {
+    const need = this.config.voteAutoPeople;
+    if (!need || this.vote || now < this.voteFrom || (text !== '1' && text !== '2')) return false;
+    for (const [key, v] of this.early) if (now - v.at > EARLY_VOTE_MS) this.early.delete(key);
+    this.early.set(player.key, { player, text, at: now });
+    if (this.early.size < need) return true;
+    const ballot = new Ballot(2);
+    for (const v of this.early.values()) ballot.cast(v.player, v.text);
+    this.early.clear();
+    this.vote = { ballot, endsAt: now + this.config.voteSeconds * 1000, removeAt: null };
+    return true;
   }
 
   /** Enintään yksi viesti sekunnissa lasketaan, joten spämmi ei vie kärkipaikkaa. */
@@ -434,7 +455,12 @@ export class Engine {
     if (this.kickPoll?.removeAt && now >= this.kickPoll.removeAt) this.kickPoll = null;
     if (this.vote) {
       if (this.vote.removeAt === null && now >= this.vote.endsAt) this.vote.removeAt = now + 10_000;
-      if (this.vote.removeAt !== null && now >= this.vote.removeAt) this.vote = null;
+      if (this.vote.removeAt !== null && now >= this.vote.removeAt) {
+        this.vote = null;
+        // Myöhässä tulleet numerot eivät aloita heti uutta äänestystä.
+        this.voteFrom = now + VOTE_REST_MS;
+        this.early.clear();
+      }
     }
     if (this.sceneEndsAt && now >= this.sceneEndsAt) {
       const late = now - this.sceneEndsAt;
@@ -485,10 +511,10 @@ export class Engine {
     };
   }
 
-  dashboard(now: number): Omit<Dashboard, 'overlays' | 'kick' | 'mic' | 'botAt'> {
+  dashboard(now: number): Omit<Dashboard, 'overlays' | 'kick' | 'mic' | 'botAt' | 'chatWrite' | 'mapBroken'> {
     return {
       chat: this.chatLines, missions: this.missions, location: this.location.status(now), safePlaces: this.location.safePlaces,
-      phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, areaReady: this.location.areaPoint !== null, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
+      phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, gpsTrouble: this.gpsTrouble, areaReady: this.location.areaPoint !== null, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
     };
   }
 

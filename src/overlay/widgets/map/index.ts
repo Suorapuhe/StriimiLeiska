@@ -46,7 +46,7 @@ export default {
 
     return {
       map(m) {
-        show(box, !!m.position); show(credit, !!m.position);
+        show(box, !!m.position && !failed); show(credit, !!m.position && !failed);
         if (!m.position || failed) return;
         if (!gl) {
           try {
@@ -56,7 +56,7 @@ export default {
             gl = made;
           } catch (e) {
             // Ilman WebGL:ää muu overlay toimii, kartta jää pois.
-            failed = true; show(box, false); show(credit, false); console.error('Kartta ei käynnisty', e);
+            failed = true; dispatchEvent(new Event('mapbroken')); show(box, false); show(credit, false); console.error('Kartta ei käynnisty', e);
             return;
           }
         }

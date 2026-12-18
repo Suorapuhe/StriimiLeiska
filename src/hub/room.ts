@@ -8,7 +8,7 @@ import type { MicReport } from './obs';
 
 export type ClientRole = 'overlay' | 'control' | 'sensor';
 export interface Socket { send(text: string): void; close(code: number, reason: string): void }
-interface Client { socket: Socket; role: ClientRole; state: string; map: string; dash: string; mic: MicReport | null }
+interface Client { socket: Socket; role: ClientRole; state: string; map: string; dash: string; mic: MicReport | null; mapBroken?: boolean }
 
 const AUTH_TIMEOUT_MS = 5000;
 const MESSAGES_PER_SECOND = 20;
@@ -22,6 +22,8 @@ export interface RoomOptions {
   kick?: () => Dashboard['kick'];
   /** Tietokoneen hubin oma OBS-yhteys. Pilvessä tieto tulee overlaylta. */
   mic?: () => MicReport | null;
+  /** Viesti Kickin chattiin striimaajan nimellä. null = lupaa ei ole annettu. */
+  say?: () => ((text: string) => Promise<string>) | null;
   /** Vain demotilassa: testinapit muuttavat myös lukuja */
   onTest?: (name: string, now: number) => void;
 }
@@ -101,16 +103,21 @@ export class Room {
         client.mic = { ok: msg.ok === true, muted: typeof msg.muted === 'boolean' ? msg.muted : null };
         return this.broadcast(now);
       }
+      if (client.role === 'overlay' && msg.type === 'mapbroken') { client.mapBroken = true; return this.broadcast(now); }
       if (client.role !== 'control') return;
       if (msg.type === 'command' && typeof msg.text === 'string') {
         const reply = this.input({ type: 'chat', text: clean(msg.text, 300), user: { id: 'owner', name: 'Paneeli', role: 'owner' } }, now);
+        // Tuntematon komento voi olla KickBotin, esimerkiksi !clip. Silloin se kuuluu chattiin.
+        if (reply === null && this.o.say?.()) return this.say(msg.text, socket);
         socket.send(JSON.stringify({ type: 'reply', text: reply ?? 'Tuntematon komento' }));
+      } else if (msg.type === 'say' && typeof msg.text === 'string') {
+        return this.say(msg.text, socket);
       } else if (msg.type === 'hidehere' || msg.type === 'showplaces') {
         // Ei chat-komentona: "olen kotona" ei kuulu julkiseen chattiin.
         const gate = this.o.engine().location;
         const area = msg.area === 'rural' ? 'rural' : 'town';
-        const text = msg.type === 'showplaces' ? (gate.clearSafePlaces(), 'Itse piilotetut paikat poistettu')
-          : gate.hideHere(now, false, area) ? `Paikka piilotettu vähintään ${area === 'rural' ? '3 kilometrin' : '500 metrin'} säteellä, ja reitti poistettu alueelta`
+        const text = msg.type === 'showplaces' ? (gate.clearSafePlaces(), gate.enabled ? 'Itse piilotetut paikat poistettu. Asetussivun alueet ovat yhä suojattuja.' : 'Suojat poistettu. Kartta on nyt pois, koska yhtään paikkaa ei ole suojattu. Suojaa koti, niin kartta toimii muualla.')
+          : gate.hideHere(now, false, area) ? `Paikka piilotettu vähintään ${area === 'rural' ? '3 kilometrin' : '500 metrin'} säteellä. Kartta tulee näkyviin, kun lähdet alueelta.`
             : 'Puhelimelta ei ole tullut GPS-paikkaa 10 minuuttiin, joten paikkaa ei voitu piilottaa. Avaa puhelimen sovellus ja paina Aloita. Kartan saa pois: !map hide';
         socket.send(JSON.stringify({ type: 'reply', text }));
       } else if (msg.type === 'test' && typeof msg.name === 'string') {
@@ -122,6 +129,14 @@ export class Room {
       this.broadcast(now);
     };
     return { message, closed };
+  }
+
+  private say(raw: string, socket: Socket) {
+    const reply = (text: string) => { try { socket.send(JSON.stringify({ type: 'reply', text })); } catch { /* yhteys katkesi */ } };
+    const text = [...raw.replace(/[\p{Cc}\s]+/gu, ' ').trim()].slice(0, 400).join(''), send = this.o.say?.();
+    if (!text) return;
+    if (!send) return reply('EI LÄHETETTY: anna ensin lupa asetussivulla kohdassa Kirjoita chattiin');
+    send(text).then(reply, () => reply('EI LÄHETETTY: yritä uudelleen'));
   }
 
   /** Anturi ei saa koskaan tilaa eikä sijaintia. */
@@ -152,6 +167,8 @@ export class Room {
     const d = this.o.engine().dashboard(now), kick = this.o.kick?.() ?? null;
     return {
       ...d, mic: this.mic(), phoneAt: round(d.phoneAt), gpsAt: round(d.gpsAt), watchAt: round(d.watchAt), botAt: round(this.botAt), kick: kick && { ...kick, lastAt: round(kick.lastAt) },
+      mapBroken: [...this.clients].some((c) => c.mapBroken),
+      chatWrite: !!this.o.say?.(),
       overlays: [...this.clients].filter((c) => c.role === 'overlay').length,
     };
   }

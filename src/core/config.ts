@@ -83,6 +83,8 @@ export const configSchema = z.strictObject({
   startSeconds: z.number().int().min(5).max(3600).default(60),
   endSeconds: z.number().int().min(30).max(1800).default(120),
   voteSeconds: seconds.default(60),
+  /** 1/2-äänestys alkaa itsestään, kun näin moni eri katsoja kirjoittaa 1 tai 2. 0 = vain komennolla !vote */
+  voteAutoPeople: z.number().int().min(0).max(1000).default(3),
   pollSeconds: seconds.default(120),
 }).superRefine((c, ctx) => {
   if (c.map.enabled && c.map.privacyZones.length === 0) {

@@ -49,6 +49,11 @@ const obs = params.has('obs') ? obsLink(() => new WebSocket('ws://127.0.0.1:4455
 /** Kertoo striimaajan näkymälle, mitä OBS oikeasti vastasi. */
 function tellMic() { if (params.has('obs')) send({ type: 'mic', ...mic }); }
 
+// Striimaaja saa tiedon, jos tämä selain ei osaa piirtää karttaa. Muuten se vain puuttuisi ruudulta.
+let mapBroken = false;
+const tellMap = () => { if (mapBroken) send({ type: 'mapbroken' }); };
+addEventListener('mapbroken', () => { mapBroken = true; tellMap(); });
+
 const send = connect(params.get('key') ?? '', (m) => {
   if (m.type === 'state') {
     obs?.mute(m.state.micMuted);
@@ -68,7 +73,7 @@ const send = connect(params.get('key') ?? '', (m) => {
     if (m.effect.type === 'stream') obsStream(m.effect.on);
     if (m.effect.type === 'fix') obs?.fix();
     for (const w of widgets) w.api.effect?.(m.effect);
-  } else if (m.type === 'hello') tellMic();
+  } else if (m.type === 'hello') { tellMic(); tellMap(); }
 });
 
 // Puhelimen striimisovelluksessa sama sivu voi lähettää myös sijainnin: #key=...&gps=...

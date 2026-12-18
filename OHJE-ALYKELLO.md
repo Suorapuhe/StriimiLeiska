@@ -29,9 +29,9 @@ Google Fitiä tai Health Connectia ei tarvita. StriimiLeiska lukee sykkeen ja as
 
 1. Yhdistä kello ensin Da Fit -sovellukseen niin kuin ennenkin ja pidä se ranteessa.
 2. Paina StriimiLeiskassa **Valitse sykevyö tai kello** ja valitse kellosi nimi.
-3. Älä ota käyttöön kohtaa **Ota askeleet käyttöön**, koska askeleet tulevat jo kellosta.
+3. Kohtaa **Ota askeleet käyttöön** ei tarvita, koska askeleet tulevat kellosta. Jos se on päällä, kellon askelia käytetään vain, kun Health Connect on tyhjä.
 
-Sovellus pyytää kelloa mittaamaan sykkeen noin 20 sekunnin välein, joten kellon akku kuluu nopeammin. Jos syke ei tule, sulje Da Fit ja yritä uudelleen. **Tätä ei ole testattu oikealla kellolla.**
+Sovellus pyytää kelloa mittaamaan sykkeen noin 20 sekunnin välein, joten kellon akku kuluu nopeammin. Jos syke ei tule, sulje Da Fit ja yritä uudelleen. Syke on kokeiltu Denver SWC-187 -kellolla. Muita malleja ei ole kokeiltu.
 
 Muut tavat ovat alla.
 

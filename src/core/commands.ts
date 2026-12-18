@@ -28,7 +28,8 @@ const commands: Record<string, Command> = {
     if (args === 'hide') { e.tasksUntil = null; return 'Tehtävät piilotettu'; }
     if (args) return 'Muoto: !tasks tai !tasks hide';
     if (e.config.missions === 'off') return 'Tehtävälista on pois päältä asetuksissa';
-    if (!e.missions.length) return 'Tehtäviä ei ole. Lisää: !addgoal Löydä korvapuusti';
+    if (e.config.hiddenWidgets.includes('missions')) return 'Tehtävälista on piilotettu asetuksessa hiddenWidgets';
+    if (!e.missions.length) return 'Tehtäviä ei ole, joten ruudulle ei tule mitään. Lisää ensin: !addgoal Löydä korvapuusti';
     if (e.missionsVisible(now)) return 'Tehtävät näkyvät jo';
     const wait = e.tasksAt === null ? 0 : e.tasksAt + e.config.taskCooldownSeconds * 1000 - now;
     if (wait > 0 && role !== 'owner') return `Tehtävät saa näyttää uudelleen ${Math.ceil(wait / 60_000)} min päästä`;
@@ -230,7 +231,7 @@ export const COMMANDS: { group: string; items: [command: string, help: string][]
     ['!addgoal Löydä korvapuusti', 'Lisää tehtävän (enintään 20). Ruudulla näkyy viisi kerrallaan, ja lista vierii'], ['!tasks', 'Näyttää tehtävät 30 sekuntia. Moderaattorilla 5 minuutin jäähy. Ajat ja tapa valitaan asetuksissa. !tasks hide piilottaa'], ['!goal1done', 'Tehtävä 1 tehty, antaa XP:tä'], ['!goal1undo', 'Peruu ja ottaa XP:n pois'], ['!goal1remove', 'Poistaa tehtävän'],
   ] },
   { group: 'Äänestykset', items: [
-    ['!vote', 'Kyllä vai ei (1 tai 2). !vote 30 = 30 sekuntia, !vote stop lopettaa'], ['!poll Minne? Satama, Tori', 'Polli, 2–5 vaihtoehtoa. Chat vastaa A, B, C. Voi olla auki yhtä aikaa kuin !vote. Lopetus: !poll stop. Kickin oma /poll näkyy samassa paikassa, kun KickBot on kytketty'],
+    ['!vote', 'Kyllä vai ei (1 tai 2). Alkaa myös itsestään, kun kolme katsojaa kirjoittaa 1 tai 2. !vote 30 = 30 sekuntia, !vote stop lopettaa'], ['!poll Minne? Satama, Tori', 'Polli, 2–5 vaihtoehtoa. Chat vastaa A, B, C. Voi olla auki yhtä aikaa kuin !vote. Lopetus: !poll stop. Kickin oma /poll näkyy samassa paikassa, kun KickBot on kytketty'],
   ] },
   { group: 'Subit ja subathon', items: [
     ['!subs 68', 'Asettaa subien määrän'], ['!subathon start', 'Aloittaa kellon. Muut: pause, resume, off. Kello pysähtyy itse, jos live katkeaa, ja jatkuu, kun live palaa'], ['!subathon add 10', 'Lisää 10 minuuttia. -10 vähentää'],

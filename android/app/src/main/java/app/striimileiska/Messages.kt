@@ -12,7 +12,8 @@ object Messages {
         JSONObject().put("lat", lat).put("lon", lon).put("acc", accuracy.toDouble()).apply { atMs?.let { put("tst", it / 1000) } }.with(phone).toString()
 
     /** Sama ilman paikkaa: laturi ja yhteys näkyvät myös sisällä, missä GPS ei toimi. */
-    fun status(phone: Phone): String = JSONObject().with(phone).toString()
+    fun status(phone: Phone, gps: String? = null, accuracy: Float? = null): String =
+        JSONObject().with(phone).apply { gps?.let { put("gps", it) }; accuracy?.let { put("gpsAcc", it.toInt()) } }.toString()
 
     private fun JSONObject.with(p: Phone) = apply {
         p.battery?.let { put("battery", it) }; p.charging?.let { put("charging", it) }

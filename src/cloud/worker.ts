@@ -38,26 +38,26 @@ app.onError((e, c) => {
 /* ---- Kirjautuminen Kickillä ---- */
 app.get('/auth/login', async (c) => {
   if (missing(c.env).length) return c.redirect('/');
-  const state = randomToken(), verifier = randomToken();
-  setCookie(c, OAUTH, `${state}.${verifier}`, { prefix: 'host', httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: 600 });
-  return c.redirect(await kickFor(c.env).authorizeUrl(callback(c), state, verifier));
+  const state = randomToken(), verifier = randomToken(), chat = c.req.query('chat') === '1';
+  setCookie(c, OAUTH, `${state}.${verifier}${chat ? '.chat' : ''}`, { prefix: 'host', httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: 600 });
+  return c.redirect(await kickFor(c.env).authorizeUrl(callback(c), state, verifier, chat));
 });
 app.get('/auth/callback', async (c) => {
-  const [state = '', verifier = ''] = (getCookie(c, OAUTH, 'host') ?? '').split('.');
+  const [state = '', verifier = '', chat] = (getCookie(c, OAUTH, 'host') ?? '').split('.');
   deleteCookie(c, OAUTH, { prefix: 'host', secure: true, path: '/' });
   const code = c.req.query('code');
   // state estää sen, että joku toinen saisi sinut kirjautumaan omalla tunnuksellaan.
   if (missing(c.env).length || !code || !state || !keyMatches(c.req.query('state'), state)) return c.redirect('/?virhe=kirjautuminen');
   let user;
-  try { user = await kickFor(c.env).identify(code, verifier, callback(c)); } catch (e) {
+  try { user = await kickFor(c.env).identify(code, verifier, callback(c), chat === 'chat'); } catch (e) {
     console.error('Kirjautuminen:', (e as Error).message);
     return c.redirect('/?virhe=kick');
   }
-  if (!channelAllowed(c.env, user)) return c.redirect('/?virhe=kanava');
+  if (!channelAllowed(c.env, user)) { if (user.chat) await kickFor(c.env).dropChat(user.chat); return c.redirect('/?virhe=kanava'); }
   const stub = channel(c.env, String(user.id));
-  const token = await stub.login(user);
+  const token = await stub.login({ id: user.id, name: user.name }, user.chat);
   setCookie(c, SESSION, `${user.id}.${token}`, { prefix: 'host', httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: 30 * 24 * 3600 });
-  return c.redirect('/');
+  return c.redirect(chat !== 'chat' ? '/' : user.chat ? '/?ok=chat' : '/?virhe=chat');
 });
 
 /* ---- Asetussivu ---- */
@@ -89,6 +89,10 @@ app.post('/api/me/subscribe', async (c) => {
   const s = session(c), stub = s && channel(c.env, s[1]!);
   if (!stub || !(await stub.info(s[2]!))) return c.text('Kirjaudu uudelleen', 401);
   try { return c.json(await stub.kickSubscribe()); } catch (e) { return c.json({ error: (e as Error).message }, 502); }
+});
+app.post('/api/me/nochat', async (c) => {
+  const s = session(c), r = s && (await channel(c.env, s[1]!).forgetChat(s[2]!));
+  return r ? c.json({ state: 'in', ...r }) : c.text('Kirjaudu uudelleen', 401);
 });
 app.post('/api/me/logout', async (c) => {
   const s = session(c);

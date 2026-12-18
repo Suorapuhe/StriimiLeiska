@@ -305,3 +305,22 @@ test('kodin piilottaminen napista kytkee kartan, ja koti pysyy piilossa', () => 
   walk(60.55, 810_000); assert.equal(engine.dashboard(1_210_000).location, 'visible'); assert.ok(engine.publicMap().position);
   engine.location.clearSafePlaces(); assert.equal(engine.publicMap().position, null, 'ilman piilotettua kotia kartta on taas pois');
 });
+
+test('puhelin kertoo, miksi paikkaa ei tule, ja syy poistuu, kun paikka löytyy', () => {
+  assert.deepEqual(parseStatus({ battery: 80, gps: 'weak', gpsAcc: 450 }, 0), { battery: 80, gps: { why: 'weak', meters: 450 } });
+  assert.deepEqual(parseStatus({ battery: 80, gps: '<b>x' }, 0), { battery: 80 });
+  const { engine, event } = setup(on());
+  event({ type: 'phone', battery: 80, gps: { why: 'off', meters: null } }, 1000);
+  assert.equal(engine.dashboard(1000).gpsTrouble?.why, 'off');
+  event({ type: 'location', lat: 60.2, lon: 24.9 }, 2000);
+  assert.equal(engine.dashboard(2000).gpsTrouble, null);
+});
+
+test('striimaajalle ei luvata karttaa ennen kuin katsojat näkevät sen', () => {
+  const { engine, event } = setup(on({ delaySeconds: 120 }));
+  const at = (t: number) => { event({ type: 'location', lat: 60.5, lon: 25.5 }, t); engine.tick(t); };
+  at(0); event({ type: 'location', lat: 60.6, lon: 25.5 }, 1000); engine.tick(1000);
+  assert.equal(engine.dashboard(1000).location, 'soon'); assert.equal(engine.publicMap().position, null);
+  for (let t = 10_000; t <= 200_000; t += 10_000) { event({ type: 'location', lat: 60.6, lon: 25.5 }, t); engine.tick(t); }
+  assert.equal(engine.dashboard(200_000).location, 'visible'); assert.ok(engine.publicMap().position);
+});

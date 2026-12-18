@@ -16,6 +16,9 @@ object Status {
     @Volatile var bpm: Int? = null
     @Volatile var heartState = HeartState.CONNECTING
 
+    /** Kellon askeleet kelpaavat, kun Health Connect ei ole käytössä tai siellä ei ole askelia. Lähde ei vaihdu edestakaisin. */
+    fun useWatch(healthOn: Boolean, state: StepsState, healthSteps: Long?) = !healthOn || (state != StepsState.READY && healthSteps == null)
+
     enum class Net { OK, OFFLINE, BAD_KEY }
     enum class StepsState { READY, OK, NONE, DENIED, ERROR }
     enum class HeartState { CONNECTING, OK, LOST, BLUETOOTH_OFF, DENIED, UNSUPPORTED }

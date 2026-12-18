@@ -28,13 +28,15 @@ import kotlin.math.abs
 
 /** Lähettää sijainnin, akun, askeleet ja sykkeen myös näyttö kiinni. Näkyy aina ilmoituksena. */
 class SendService : Service() {
-    private var worker: ScheduledExecutorService? = null
+    @Volatile private var worker: ScheduledExecutorService? = null
     private var wake: PowerManager.WakeLock? = null
     private var heart: Heart? = null
     @Volatile private var fix: Location? = null
     @Volatile private var beat: Int? = null
     private var sentFix: Location? = null
     private var sentAt = 0L
+    private var askedAt = 0L
+    @Volatile private var listenedAt = 0L
     private var statusAt = 0L
     private var told: Messages.Phone? = null
     private var network: Network? = null
@@ -53,7 +55,7 @@ class SendService : Service() {
     /** Paras tuore paikka jää voimaan: epätarkka verkkopaikka ei korvaa tarkkaa GPS-paikkaa. */
     private fun take(l: Location) {
         val old = fix
-        if (old != null && age(old) < 10_000 && l.accuracy > old.accuracy * 2 + 10) return
+        if (old != null && !Fixes.replaces(old.accuracy, age(old), l.accuracy)) return
         fix = l; Status.accuracy = l.accuracy.toInt()
     }
     /** Ikä puhelimen käyntiajasta, joten väärässä oleva kello ei hylkää paikkaa. */
@@ -80,13 +82,7 @@ class SendService : Service() {
 
         val locations = getSystemService(LocationManager::class.java)
         Status.gpsOn = locations.isLocationEnabled
-        val request = LocationRequest.Builder(2000).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
-        // Kaikissa puhelimissa yksi lähde ei riitä. Sisällä paikka tulee Wi-Fistä ja tukiasemista, ulkona GPS:stä.
-        for (p in listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)) runCatching {
-            if (!locations.hasProvider(p)) return@runCatching
-            locations.getLastKnownLocation(p)?.takeIf { age(it) < FRESH_MS }?.let(::take)
-            locations.requestLocationUpdates(p, request, mainExecutor, listener)
-        }
+        listen(locations)
 
         if (belt != null) heart = Heart(this, belt.first, { watchSteps = it }) { beat = it }.also { it.connect() }
         network = Network(this)
@@ -94,8 +90,45 @@ class SendService : Service() {
         val steps = if (vault.steps && Steps.available(this)) Steps(this) else null
         worker = Executors.newSingleThreadScheduledExecutor().also {
             // Poikkeus lopettaisi ajastuksen kokonaan, joten yksi epäonnistunut kierros ohitetaan.
-            it.scheduleWithFixedDelay({ runCatching { Status.gpsOn = locations.isLocationEnabled; round(hub, steps) } }, 0, 5, TimeUnit.SECONDS)
+            it.scheduleWithFixedDelay({ runCatching { Status.gpsOn = locations.isLocationEnabled; wakeGps(locations); round(hub, steps) } }, 0, 5, TimeUnit.SECONDS)
         }
+    }
+
+    // Kaikissa puhelimissa yksi lähde ei riitä. Sisällä paikka tulee Wi-Fistä ja tukiasemista, ulkona GPS:stä.
+    @SuppressLint("MissingPermission") // tarkistettu ennen palvelun käynnistystä
+    private fun listen(locations: LocationManager) {
+        val request = LocationRequest.Builder(2000).setQuality(LocationRequest.QUALITY_HIGH_ACCURACY).build()
+        listenedAt = SystemClock.elapsedRealtime()
+        for (p in PROVIDERS) runCatching {
+            if (!locations.hasProvider(p)) return@runCatching
+            locations.getLastKnownLocation(p)?.takeIf { age(it) < Fixes.FRESH_MS }?.let(::take)
+            locations.requestLocationUpdates(p, request, mainExecutor, listener)
+        }
+    }
+
+    /**
+     * Puhelin voi lakata antamasta paikkoja, vaikka lupa on voimassa. Silloin paikkaa kysytään itse puolen minuutin välein,
+     * ja kuuntelu aloitetaan alusta harvemmin: liian tiheä aloitus estäisi GPS:ää löytämästä satelliitteja.
+     */
+    @SuppressLint("MissingPermission")
+    private fun wakeGps(locations: LocationManager) {
+        val now = SystemClock.elapsedRealtime()
+        val l = fix
+        if (!Status.gpsOn || (l != null && l.accuracy <= Fixes.MAX_ACCURACY_M && age(l) < ASK_MS) || now - askedAt < ASK_MS || now - listenedAt < ASK_MS) return
+        askedAt = now
+        if (now - listenedAt > RELISTEN_MS) mainExecutor.execute {
+            if (worker == null) return@execute
+            locations.removeUpdates(listener); listen(locations)
+        }
+        for (p in PROVIDERS) runCatching {
+            if (locations.hasProvider(p)) locations.getCurrentLocation(p, null, mainExecutor) { found -> found?.let(::take) }
+        }
+    }
+
+    /** Virransäästö voi sammuttaa paikannuksen, kun näyttö on kiinni. */
+    private fun saver(): Boolean {
+        val power = getSystemService(PowerManager::class.java)
+        return !power.isInteractive && power.locationPowerSaveMode in listOf(PowerManager.LOCATION_MODE_GPS_DISABLED_WHEN_SCREEN_OFF, PowerManager.LOCATION_MODE_ALL_DISABLED_WHEN_SCREEN_OFF)
     }
 
     private fun round(hub: Hub, steps: Steps?) {
@@ -106,18 +139,18 @@ class SendService : Service() {
         val phone = phone()
         val changed = phone.charging != told?.charging || phone.net != told?.net
         val age = l?.let(::age) ?: Long.MAX_VALUE
-        if (age > FRESH_MS) Status.accuracy = null
-        if (l != null && age < FRESH_MS && l.accuracy <= MAX_ACCURACY_M && (moved || changed || now - sentAt > 30_000)) {
+        if (age > Fixes.FRESH_MS) Status.accuracy = null
+        if (l != null && Fixes.usable(l.accuracy, age) && (moved || changed || now - sentAt > 30_000)) {
             if (report(hub.post("/api/location", Messages.location(l.latitude, l.longitude, l.accuracy, l.time.takeIf { abs(now - age - it) < 60_000 }, phone)))) {
                 sentFix = l; sentAt = now; statusAt = now; told = phone; Status.sentAt = now; Status.phone = phone
             }
         } else if (changed || now - statusAt > 30_000) {
             // Sisällä GPS voi puuttua. Laturi ja yhteys lähtevät silti, ja laturin muutos heti.
-            if (report(hub.post("/api/location", Messages.status(phone)))) { statusAt = now; told = phone; Status.phone = phone }
+            if (report(hub.post("/api/location", Messages.status(phone, if (l != null && Fixes.usable(l.accuracy, age)) null else Fixes.reason(Status.gpsOn, saver(), l?.accuracy, age), l?.accuracy?.takeIf { age < Fixes.FRESH_MS })))) { statusAt = now; told = phone; Status.phone = phone }
         }
         beat?.let { beat = null; report(hub.post("/api/health", Messages.heart(it))) }
-        // Kellon omat askeleet, jos askelia ei lueta Health Connectista. Molemmat yhtä aikaa hyppisivät edestakaisin.
-        watchSteps?.takeIf { steps == null && (it != watchSent && now - watchAt > 20_000 || now - watchAt > 10 * 60_000) }?.let {
+        // Kellon omat askeleet, jos Health Connectista ei saada askelia. Molemmat yhtä aikaa hyppisivät edestakaisin.
+        watchSteps?.takeIf { Status.useWatch(steps != null, Status.stepsState, Status.steps) && (it != watchSent && now - watchAt > 20_000 || now - watchAt > 10 * 60_000) }?.let {
             if (report(hub.post("/api/health", Messages.steps(LocalDate.now().toString(), it)))) { watchSent = it; watchAt = now }
         }
         if (steps != null && now - stepsAt > 3 * 60_000) {
@@ -164,7 +197,7 @@ class SendService : Service() {
         getSystemService(LocationManager::class.java).removeUpdates(listener)
         heart?.close()
         network?.close()
-        worker?.shutdownNow()
+        worker?.shutdownNow(); worker = null
         wake?.let { if (it.isHeld) it.release() }
         Status.running = false
         super.onDestroy()
@@ -173,9 +206,9 @@ class SendService : Service() {
     companion object {
         private const val STOP = "stop"
         private const val MAX_HOURS = 48
-        private const val FRESH_MS = 60_000L
-        /** Sama raja kuin palvelimella: epätarkempi paikka veisi kartan väärään kaupunginosaan. */
-        const val MAX_ACCURACY_M = 200
+        private const val ASK_MS = 30_000L
+        private const val RELISTEN_MS = 2 * 60_000L
+        private val PROVIDERS = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
         fun start(context: Context) { context.startForegroundService(Intent(context, SendService::class.java)) }
         fun stop(context: Context) { Vault(context).sending = false; context.stopService(Intent(context, SendService::class.java)) }
     }

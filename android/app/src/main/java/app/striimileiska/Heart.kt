@@ -37,9 +37,12 @@ class Heart(private val context: Context, private val device: String, private va
         override fun run() {
             val g = gatt ?: return
             if (SystemClock.elapsedRealtime() - beatAt > QUIET_MS) write(g, DaFit.measure(header))
+            // Kello ilmoittaa askeleet itse vasta, kun ne muuttuvat. Kysytään, jotta luku tulee myös paikallaan.
+            main.postDelayed(askSteps, STEPS_WAIT_MS)
             main.postDelayed(this, MEASURE_MS)
         }
     }
+    private val askSteps = Runnable { gatt?.let { g -> g.getService(DaFit.SERVICE)?.getCharacteristic(DaFit.STEPS)?.let(g::readCharacteristic) } }
     /** Yhteys jäi kesken: aloitetaan alusta eikä jäädä odottamaan. */
     private val stuck = Runnable { lost() }
 
@@ -148,6 +151,7 @@ class Heart(private val context: Context, private val device: String, private va
         private const val RETRY_MS = 8_000L
         private const val CONNECT_MS = 30_000L
         private const val MEASURE_MS = 20_000L
+        private const val STEPS_WAIT_MS = 5_000L
         private const val QUIET_MS = 15_000L
     }
 }

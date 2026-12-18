@@ -13,6 +13,7 @@ const PORT = 48_100 + Math.floor(Math.random() * 500), FAKE = PORT + 1000, BASE 
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const thief = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey;
 const users: Record<string, { user_id: number; name: string }> = { pomo: { user_id: 101, name: 'Pomo' }, kaveri: { user_id: 202, name: 'Kaveri' }, vieras: { user_id: 303, name: 'Vieras' } };
+let noChat = false;
 const seen: { url: string; body: string }[] = [];
 const fake = createServer((q, r) => {
   let body = '';
@@ -22,7 +23,14 @@ const fake = createServer((q, r) => {
     seen.push({ url, body });
     const json = (d: object) => { r.setHeader('content-type', 'application/json'); r.end(JSON.stringify(d)); };
     const form = new URLSearchParams(body);
-    if (url.endsWith('/oauth/token')) return json({ access_token: form.get('code') ?? 'app' });
+    if (url.endsWith('/oauth/token')) {
+      if (form.get('grant_type') === 'refresh_token') return form.get('refresh_token') === 'UUSINTA-1' ? json({ access_token: 'TUORE', refresh_token: 'UUSINTA-2', expires_in: 7200 }) : (r.statusCode = 401, r.end());
+      return json({ access_token: form.get('code') ?? 'app', expires_in: 7200, ...(form.get('code') ? { refresh_token: 'UUSINTA-1', scope: noChat ? 'user:read' : 'user:read chat:write' } : {}) });
+    }
+    if (url.endsWith('/public/v1/chat')) {
+      if (q.headers.authorization !== 'Bearer TUORE') { r.statusCode = 401; return r.end(); }
+      return json({ data: { is_sent: true, message_id: 'x' } });
+    }
     if (url.endsWith('/public-key')) return json({ data: { public_key: publicKey.export({ type: 'spki', format: 'pem' }) } });
     if (url.endsWith('/users')) return json({ data: [users[q.headers.authorization!.slice(7)]] });
     if (url.includes('/events/subscriptions')) return json({ data: q.method === 'POST' ? JSON.parse(body).events.map((e: object) => ({ ...e, subscription_id: 'x' })) : [] });
@@ -48,8 +56,8 @@ after(() => { if (process.env.DEBUG) console.log(log.slice(-6000)); fake.close()
 
 const get = (path: string, cookie = '') => fetch(BASE + path, { redirect: 'manual', headers: cookie ? { cookie } : {} });
 const cookies = (r: Response) => r.headers.getSetCookie().map((c) => c.split(';')[0]!).filter((c) => !c.endsWith('=')).join('; ');
-async function login(code: string) {
-  const a = await get('/auth/login');
+async function login(code: string, query = '') {
+  const a = await get(`/auth/login${query}`);
   const state = new URL(a.headers.get('location')!).searchParams.get('state')!;
   const r = await get(`/auth/callback?code=${code}&state=${state}`, cookies(a));
   return { location: r.headers.get('location')!, cookie: cookies(r), raw: r.headers.getSetCookie().join('\n') };
@@ -279,4 +287,41 @@ test('avainten vaihto katkaisee vanhat yhteydet heti', async () => {
   again.ws.close();
   await post('/api/me/logout', {}, { cookie: pomoCookie, origin: BASE });
   assert.equal((await me(pomoCookie)).state, 'out');
+});
+
+test('chattiin kirjoitetaan vain striimaajan omalla luvalla, eikä avain näy missään', async () => {
+  const before = await me((await login('kaveri')).cookie);
+  assert.equal(before.chat, false);
+  const revoked = () => seen.filter((s) => s.url.endsWith('/oauth/revoke')).length;
+  const p = socket(before.keys.control), o = socket(before.keys.overlay);
+  const reply = () => p.messages.filter((m) => m.type === 'reply').at(-1)?.text ?? '';
+  const chats = () => seen.filter((s) => s.url.endsWith('/public/v1/chat')).map((s) => JSON.parse(s.body));
+  await p.until(() => p.messages.some((m) => m.type === 'dash'));
+  assert.equal(p.messages.find((m) => m.type === 'dash').dash.chatWrite, false);
+  p.send({ type: 'say', text: 'moi' }); await p.until(() => reply().startsWith('EI LÄHETETTY: anna ensin lupa'));
+  assert.equal(chats().length, 0);
+
+  noChat = true; assert.equal((await login('kaveri', '?chat=1')).location, '/?virhe=chat'); noChat = false;
+  const n0 = revoked(), ok = await login('kaveri', '?chat=1');
+  assert.equal(ok.location, '/?ok=chat'); assert.equal(revoked(), n0, 'annettu lupa säilyy');
+  const now = await me(ok.cookie);
+  assert.equal(now.chat, true); assert.ok(!JSON.stringify(now).includes('UUSINTA'));
+
+  // Vanhentunut avain uusitaan kerran, vaikka viestejä tulee monta yhtä aikaa.
+  for (const text of ['moi\n kaikki', 'toinen']) p.send({ type: 'say', text });
+  await p.until(() => p.messages.filter((m) => m.text === 'Lähetetty chattiin').length === 2);
+  assert.deepEqual(chats().slice(-2), [{ broadcaster_user_id: 202, content: 'moi kaikki', type: 'user' }, { broadcaster_user_id: 202, content: 'toinen', type: 'user' }]);
+  assert.equal(seen.filter((s) => s.body.includes('grant_type=refresh_token')).length, 1);
+  const count = chats().length;
+  p.send({ type: 'command', text: '!tasks' }); await p.until(() => reply().startsWith('Tehtäviä ei ole'));
+  assert.equal(chats().length, count, 'oma komento ei mene chattiin');
+  p.send({ type: 'command', text: '!clip' }); await p.until(() => chats().length === count + 1);
+  // Overlayn avaimella ei voi kirjoittaa.
+  o.send({ type: 'say', text: 'huijaus' }); await new Promise((r) => setTimeout(r, 400)); assert.equal(chats().length, count + 1);
+  assert.ok(![...p.messages, ...o.messages].some((m) => /UUSINTA|TUORE/.test(JSON.stringify(m))) && !/UUSINTA|TUORE/.test(log));
+
+  assert.equal((await post('/api/me/nochat', {}, { cookie: ok.cookie, origin: 'https://evil.example' })).status, 403);
+  assert.equal(((await (await post('/api/me/nochat', {}, { cookie: ok.cookie, origin: BASE })).json()) as any).chat, false);
+  p.send({ type: 'say', text: 'vielä' }); await p.until(() => reply().startsWith('EI LÄHETETTY: anna ensin lupa')); assert.equal(chats().length, count + 1);
+  p.ws.close(); o.ws.close();
 });

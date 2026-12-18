@@ -19,6 +19,7 @@ export interface AppOptions {
   mic?: () => MicReport | null;
   /** Vain demotilassa: paneelin testinapit */
   onTest?: (name: string, now: number) => void;
+  say?: (text: string) => Promise<string>;
 }
 
 const MAX_SOCKETS = 50;
@@ -27,7 +28,7 @@ export function createApp(o: AppOptions) {
   const app = new Hono();
   const publicHost = o.engine.config.publicHost;
   const room = new Room({
-    engine: () => o.engine, mic: o.mic, onTest: o.onTest, kick: o.onTest ? () => ({ viewers: 1284, live: true, subs: 68, lastAt: Date.now(), ok: true }) : undefined,
+    engine: () => o.engine, mic: o.mic, onTest: o.onTest, say: () => o.say ?? null, kick: o.onTest ? () => ({ viewers: 1284, live: true, subs: 68, lastAt: Date.now(), ok: true }) : undefined,
     role: (key) => (['sensor', 'control', 'overlay'] as const).find((r) => keyMatches(key, o.secrets[`${r}Key`])) ?? null,
   });
   app.use('*', async (c, next) => {

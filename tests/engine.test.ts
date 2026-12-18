@@ -252,3 +252,25 @@ test('testinapit näyttävät ilmoituksen, mutta eivät muuta lukuja', () => {
   assert.equal(engine.publicState(60_000).slot, null);
   assert.ok(say('o', '!poll A? x, y', 60_000, 'owner'));
 });
+
+test('1/2-äänestys alkaa itsestään kolmesta eri katsojasta ja päättyy itsestään', () => {
+  const { engine, say } = setup();
+  const tick = (t: number) => engine.tick(t);
+  for (let t = 0; t < 5; t++) say('a', '1', t * 1000);
+  say('b', '2', 5000); say('b', 'moi 1', 5500);
+  assert.equal(engine.vote, null, 'yksi spämmääjä ei riitä');
+  say('c', '1', 40_000); assert.equal(engine.vote, null, 'vanhat numerot eivät kerry');
+  say('a', '2', 41_000); say('b', '1', 42_000);
+  assert.deepEqual(engine.vote!.ballot.counts(), [2, 1], 'aloittaneet äänet lasketaan');
+  say('d', '2', 43_000); say('a', '1', 44_000);
+  assert.deepEqual(engine.vote!.ballot.counts(), [3, 1]);
+  tick(102_000); assert.equal(engine.publicState(102_000).vote!.ended, true);
+  tick(112_000); assert.equal(engine.vote, null);
+  for (const u of ['a', 'b', 'c']) say(u, '1', 113_000);
+  assert.equal(engine.vote, null, 'myöhästyneet eivät aloita uutta');
+  for (const u of ['a', 'b', 'c']) say(u, '1', 140_000);
+  assert.ok(engine.vote);
+  const off = setup({ voteAutoPeople: 0 });
+  for (const u of ['a', 'b', 'c', 'd']) off.say(u, '1', 0);
+  assert.equal(off.engine.vote, null);
+});

@@ -45,6 +45,7 @@
     <string name="phone_unplugged">ei laturissa</string>
     <string name="phone_net">%1$s, kenttä %2$d/4</string>
     <string name="version">Versio %1$s</string>
+    <string name="steps_no_watch">Kello ei ole kertonut askelia. Paina Ota askeleet käyttöön, jos ne ovat Health Connectissa.</string>
     <string name="steps_watch">%1$s askelta kellosta</string>
     <string name="heart_unsupported">Tämä laite ei kerro sykettä. Valitse toinen laite.</string>
     <string name="heart_pick">Valitse sykevyö tai kello</string>

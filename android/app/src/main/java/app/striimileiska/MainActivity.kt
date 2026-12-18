@@ -96,7 +96,7 @@ class MainActivity : Activity() {
             Status.net == Status.Net.OFFLINE -> getString(R.string.no_net)
             !Status.gpsOn -> getString(R.string.gps_off)
             Status.accuracy == null -> getString(R.string.waiting_gps)
-            Status.accuracy!! > SendService.MAX_ACCURACY_M -> getString(R.string.gps_rough, Status.accuracy!!)
+            Status.accuracy!! > Fixes.MAX_ACCURACY_M -> getString(R.string.gps_rough, Status.accuracy!!)
             Status.sentAt == null -> getString(R.string.gps_found)
             else -> getString(R.string.sent, DateFormat.getTimeInstance().format(Date(Status.sentAt!!)), Status.accuracy!!)
         })
@@ -110,7 +110,8 @@ class MainActivity : Activity() {
         text(R.id.steps, getString(if (vault.steps) R.string.steps_off else R.string.steps_on))
         text(R.id.stepsState, when {
             !health -> getString(R.string.steps_missing)
-            !vault.steps -> Status.watchSteps?.takeIf { on }?.let { getString(R.string.steps_watch, NumberFormat.getInstance().format(it)) } ?: getString(R.string.off)
+            on && Status.watchSteps != null && Status.useWatch(vault.steps, Status.stepsState, Status.steps) -> getString(R.string.steps_watch, NumberFormat.getInstance().format(Status.watchSteps))
+            !vault.steps -> getString(if (on && Status.heartState == Status.HeartState.OK) R.string.steps_no_watch else R.string.off)
             !on -> getString(R.string.steps_ready)
             else -> when (Status.stepsState) {
                 Status.StepsState.READY -> getString(R.string.steps_ready)

@@ -40,7 +40,7 @@ function main() {
   });
   const demo = demoMode ? new Demo(engine) : null;
   app = createApp({
-    engine, secrets, port: config.port, staticDir: './dist', mic: () => mic, onTest: demo ? (name, now) => demo.test(name, now) : undefined,
+    engine, secrets, port: config.port, staticDir: './dist', mic: () => mic, say: demo ? (text) => { engine.handle({ id: randomUUID(), source: 'kick', type: 'chat', text, user: { id: 'owner', name: 'Striimaaja', role: 'owner' } }, Date.now()); return Promise.resolve('Lähetetty chattiin (demo)'); } : undefined, onTest: demo ? (name, now) => demo.test(name, now) : undefined,
   });
   const running = app;
 

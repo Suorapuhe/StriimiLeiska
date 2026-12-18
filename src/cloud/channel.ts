@@ -4,6 +4,7 @@ import { Engine, type SavedState } from '../core/engine';
 import { Room, type ClientRole } from '../hub/room';
 import { keyMatches, newKey } from '../hub/security';
 import { GiftGate } from '../kick/gifts';
+import { KickError, type ChatPass } from '../kick/client';
 import type { KickEvent } from '../kick/events';
 import { Surroundings } from '../services/surroundings';
 import { channelAllowed, kickFor, outbound, type Env } from './env';
@@ -22,6 +23,8 @@ const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('
 export class Channel extends DurableObject<Env> {
   private owner?: Owner;
   private keys?: Keys;
+  private chat?: ChatPass;
+  private talking: Promise<unknown> = Promise.resolve();
   private raw: object = {};
   private engine!: Engine;
   private room: Room;
@@ -39,12 +42,14 @@ export class Channel extends DurableObject<Env> {
     this.room = new Room({
       engine: () => this.engine, kick: () => this.kick,
       role: (key) => (this.keys && (['sensor', 'control', 'overlay'] as const).find((r) => keyMatches(key, `${this.owner!.id}.${this.keys![r]}`))) || null,
+      say: () => (this.chat ? (text) => this.say(text) : null),
     });
     this.around = new Surroundings(outbound(env), (e) => this.engine.handle({ id: crypto.randomUUID(), source: 'panel', ...e }, Date.now()), env.USER_AGENT || 'StriimiLeiska/0.1');
     ctx.blockConcurrencyWhile(async () => {
       const s = ctx.storage;
       this.owner = await s.get<Owner>('owner');
       this.keys = await s.get<Keys>('keys');
+      this.chat = await s.get<ChatPass>('chat');
       this.raw = (await s.get<object>('config')) ?? {};
       this.build(parseConfig(this.raw), await s.get<SavedState>('state'));
     });
@@ -85,9 +90,10 @@ export class Channel extends DurableObject<Env> {
   }
 
   /* ---- Kirjautuminen. Worker on jo varmistanut Kickiltä, kuka käyttäjä on. ---- */
-  async login(owner: Owner): Promise<string> {
+  async login(owner: Owner, chat?: ChatPass): Promise<string> {
     this.owner = owner;
     this.keys ??= newKeys();
+    if (chat) { this.chat = chat; await this.ctx.storage.put('chat', chat); }
     const token = newKey(), now = Date.now();
     const sessions = ((await this.ctx.storage.get<Session[]>('sessions')) ?? []).filter((s) => s.until > now).slice(-9);
     await this.ctx.storage.put({ owner, keys: this.keys, sessions: [...sessions, { hash: await sha(token), until: now + SESSION_MS }] });
@@ -101,7 +107,7 @@ export class Channel extends DurableObject<Env> {
   private view() {
     const { id, name } = this.owner!;
     const key = (r: KeyName) => `${id}.${this.keys![r]}`;
-    return { name, keys: { overlay: key('overlay'), control: key('control'), sensor: key('sensor'), bot: key('bot') }, config: parseConfig(this.raw) };
+    return { name, keys: { overlay: key('overlay'), control: key('control'), sensor: key('sensor'), bot: key('bot') }, config: parseConfig(this.raw), chat: !!this.chat };
   }
   async info(token: string) { return (await this.signedIn(token)) ? this.view() : null; }
   async logout(token: string) {
@@ -136,6 +142,43 @@ export class Channel extends DurableObject<Env> {
     await this.save(true);
     this.room.broadcast(Date.now());
     return { errors: [] };
+  }
+
+  /* ---- Kirjoittaminen Kickin chattiin ---- */
+  /** Viestit lähtevät yksi kerrallaan, jotta kaksi viestiä ei uusi lupaa yhtä aikaa: vanha lupa kelpaa vain kerran. */
+  private say(text: string): Promise<string> {
+    const run = this.talking.then(() => this.sayNow(text));
+    this.talking = run;
+    return run;
+  }
+  private async sayNow(text: string): Promise<string> {
+    const kick = kickFor(this.env);
+    const renew = async () => { this.chat = await kick.refreshChat(this.chat!); await this.ctx.storage.put('chat', this.chat); };
+    if (!this.chat) return 'Chatin lupa puuttuu. Anna se asetussivulla: Kirjoita chattiin';
+    try {
+      const fresh = this.chat.until - Date.now() < 60_000;
+      if (fresh) await renew();
+      try { await kick.sendChat(this.chat, this.owner!.id, text); } catch (e) {
+        if (fresh || !(e instanceof KickError) || e.status !== 401) throw e;
+        await renew();
+        await kick.sendChat(this.chat, this.owner!.id, text);
+      }
+      return 'Lähetetty chattiin';
+    } catch (e) {
+      const status = e instanceof KickError ? e.status : 0;
+      if (status === 429) return 'EI LÄHETETTY: liian monta viestiä. Odota hetki.';
+      if (status === 400 || status === 401 || status === 403) return 'EI LÄHETETTY: Kick ei hyväksynyt. Jos tämä toistuu, anna lupa uudelleen asetussivulla: Kirjoita chattiin';
+      return 'EI LÄHETETTY: Kick ei vastannut. Yritä uudelleen.';
+    }
+  }
+  async forgetChat(token: string) {
+    if (!(await this.signedIn(token))) return null;
+    const old = this.chat;
+    this.chat = undefined;
+    await this.ctx.storage.delete('chat');
+    if (old) await kickFor(this.env).dropChat(old);
+    this.room.broadcast(Date.now());
+    return this.view();
   }
 
   /* ---- Kick ---- */

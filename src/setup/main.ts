@@ -4,7 +4,7 @@ import { el } from '../overlay/ui';
 import '../panel/style.css';
 import './style.css';
 
-interface Me { state: 'in'; name: string; keys: { overlay: string; control: string; sensor: string; bot: string }; config: Config }
+interface Me { state: 'in'; name: string; keys: { overlay: string; control: string; sensor: string; bot: string }; config: Config; chat: boolean }
 type Reply = Me | { state: 'out' } | { state: 'setup'; missing: string[]; callback: string; webhook: string };
 
 const app = document.getElementById('app')!, message = document.getElementById('message')!;
@@ -26,6 +26,7 @@ const attempt = (f: () => Promise<void>) => () => { f().catch((e: Error) => say(
 
 const ERRORS: Record<string, string> = {
   kirjautuminen: 'Kirjautuminen keskeytyi. Yritä uudelleen.', kick: 'Kick ei vahvistanut kirjautumista. Tarkista Client ID, Client Secret ja Redirect URL.',
+  chat: 'Kick ei antanut lupaa kirjoittaa chattiin. Lisää Kick-sovellukseesi oikeus chat:write ja yritä uudelleen.',
   kanava: 'Tämä Kick-kanava ei ole sallittujen listalla (ALLOWED_CHANNELS).',
 };
 
@@ -60,6 +61,7 @@ function settings(c: Config) {
   goals.rows = 3;
   goals.value = c.goals.map((g) => `${g.target} ${g.label}`).join('\n');
   const missions = select(c.missions, [['command', 'Komennolla !tasks'], ['always', 'Aina'], ['subathon', 'Koko subathonin ajan'], ['off', 'Ei koskaan']]);
+  const voteAuto = numberInput(c.voteAutoPeople, 0, 1000), voteTime = numberInput(c.voteSeconds, 10, 600);
   const feedTime = numberInput(c.feedSeconds, 0, 3600);
   const taskTime = numberInput(c.taskSeconds, 5, 600), taskWait = numberInput(c.taskCooldownSeconds / 60, 0, 120);
   const hours = numberInput(c.subathon.startSeconds / 3600, 0, 24), subMin = numberInput(c.subathon.subSeconds / 60, 0, 1440), giftMin = numberInput(c.subathon.giftSeconds / 60, 0, 1440);
@@ -103,6 +105,9 @@ function settings(c: Config) {
     field('Subigoalit', goals, 'Yksi riville: määrä ja nimi, esimerkiksi "100 Avantouinti". Tyhjä = ei subigoalia.'),
     field('Uusi tukija näkyy yläkulmassa, sekuntia', feedTime, 'Subit, lahjoitetut subit ja Kicksit. 0 = näkyy, kunnes uudempi tulee tilalle.'),
     field('Tehtävälista näkyy', missions, 'Ruudulla on viisi tehtävää kerrallaan, ja pidempi lista vierii itse.'), field('!tasks näyttää listan, sekuntia', taskTime), field('!tasks-komennon jäähy, minuuttia', taskWait, 'Koskee moderaattoreita. Sinulla ei ole jäähyä.'),
+    el('h2', '', '1/2-äänestys'),
+    field('Alkaa itsestään, kun näin moni kirjoittaa 1 tai 2', voteAuto, 'Eri katsojia 20 sekunnin sisällä. 0 = vain komennolla !vote. Laita kokeilua varten 1.'),
+    field('Äänestys kestää, sekuntia', voteTime, 'Tulos jää näkyviin vielä 10 sekunniksi.'),
     el('h2', '', 'Subathon'),
     field('Aloitusaika tunteina', hours), field('Minuutteja yhdestä subista', subMin), field('Minuutteja yhdestä lahjasubista', giftMin),
     field('Kicksejä yhteen lisäaikaan', kicks, 'Esimerkiksi 500 Kicksiä = 5 minuuttia lisää.'), field('Minuutteja siitä', kicksMin),
@@ -120,7 +125,7 @@ function settings(c: Config) {
     const seconds = (i: HTMLInputElement, unit: number) => Math.round(Number(i.value) * unit);
     attempt(async () => {
       const r = await post<{ errors: string[] }>('config', {
-        theme: theme.value, missions: missions.value, feedSeconds: seconds(feedTime, 1), taskSeconds: seconds(taskTime, 1), taskCooldownSeconds: seconds(taskWait, 60),
+        theme: theme.value, missions: missions.value, voteAutoPeople: Math.round(Number(voteAuto.value)), voteSeconds: seconds(voteTime, 1), feedSeconds: seconds(feedTime, 1), taskSeconds: seconds(taskTime, 1), taskCooldownSeconds: seconds(taskWait, 60),
         goals: parsed.map((m) => ({ target: Number(m![1]), label: m![2] })).sort((a, b) => a.target - b.target),
         sounds: { ...Object.fromEntries(sounds.map((s) => [s.key, s.choice.value])), volume: Number(volume.value) },
         map: { ...c.map, enabled: privacyZones.length > 0, delaySeconds: Number(delay.value), startZoneM: Number(start.value), privacyZones },
@@ -159,6 +164,16 @@ function kickbot(url: string) {
   return secret('KickBot: Kickin pollit ja raidit', 'Tuo Kickin oman /poll-pollin ja raidit overlayhin. Lataa widget, tuo se KickBotiin, liitä tämä osoite sen asetukseen ja lisää widget OBS:ään. Ohje on ohjesivulla Botti ja klipit. Avaimella voi lähettää vain pollin ja raidin.', url, zip);
 }
 
+/** Lupa on vapaaehtoinen: ilman sitä tallessa ei ole mitään avainta Kick-tiliin. */
+function chatPermit(me: Me) {
+  const box = el('section', 'secret', el('h3', '', 'Kirjoita chattiin'));
+  if (me.chat) box.append(el('p', '', 'Päällä. Voit kirjoittaa Kickin chattiin striimaajan näkymästä omalla nimelläsi.'),
+    el('div', 'line', button('Poista lupa', attempt(async () => { signedIn(await post<Me>('nochat')); say('Lupa poistettu.'); }), 'quiet')));
+  else box.append(el('p', '', 'Tällä kirjoitat Kickin chattiin striimaajan näkymästä puhelimella ja tietokoneella. Laita ensin Kick-sovelluksesi oikeuksiin rasti kohtaan chat:write ja tallenna. Lupa säilyy vain omassa Cloudflaressasi. Striimaajan näkymän osoitteella voi sen jälkeen kirjoittaa nimelläsi, joten älä anna sitä muille.'),
+    el('div', 'line', button('Salli kirjoittaminen', () => { location.href = '/auth/login?chat=1'; })));
+  return box;
+}
+
 function signedIn(me: Me) {
   const at = (path: string, key: string, extra = '') => `${location.origin}${path}#key=${key}${extra}`;
   say(`Kirjautunut: ${me.name}`);
@@ -167,6 +182,7 @@ function signedIn(me: Me) {
   app.replaceChildren(
     el('p', 'warning', 'Älä näytä tätä sivua striimissä. Osoitteissa on avaimet.'),
     el('div', 'line', button('Avaa striimaajan näkymä', () => { window.open(at('/panel', me.keys.control), '_blank', 'noopener'); })),
+    chatPermit(me),
     obsOverlay(at('/overlay', me.keys.overlay)),
     secret('Android-sovellus', 'Lähettää sijainnin, akun, askeleet ja sykkeen myös näyttö kiinni. Avaa tämä sivu puhelimessa, paina Kopioi ja sitten sovelluksessa Liitä osoite.', at('/app', me.keys.sensor, `&control=${me.keys.control}`)),
     secret('Overlay puhelimeen', 'Sisältää myös GPS:n. Toimii, jos sovellus antaa selainlähteelle sijaintiluvan. Älä käytä tätä tietokoneella: kartta näyttäisi tietokoneen paikan.', at('/overlay', me.keys.overlay, `&gps=${me.keys.sensor}`)),
@@ -201,10 +217,10 @@ async function start() {
   const copy = (label: string, value: string) => el('div', 'line', el('span', '', label), el('code', '', value),
     button('Kopioi', () => { void navigator.clipboard.writeText(value).then(() => say(`Kopioitu: ${label}`), () => say('Kopiointi ei onnistunut. Kopioi käsin.')); }, 'quiet'));
   const link = (label: string, href: string) => { const a = el('a', '', label); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
-  const error = ERRORS[new URLSearchParams(location.search).get('virhe') ?? ''];
+  const query = new URLSearchParams(location.search), error = ERRORS[query.get('virhe') ?? ''];
   if (location.search) history.replaceState(null, '', location.pathname);
   const me = (await (await fetch('/api/me')).json()) as Reply;
-  if (me.state === 'in') return signedIn(me);
+  if (me.state === 'in') { signedIn(me); if (error) say(error); else if (query.get('ok') === 'chat') say('Valmis. Voit nyt kirjoittaa chattiin striimaajan näkymästä.'); return; }
   if (me.state === 'setup') {
     say('Asennus on kesken. Tee nämä kolme vaihetta.');
     const row = (name: string, text: string) => el('li', me.missing.includes(name) ? '' : 'done', el('code', '', name), ` ${me.missing.includes(name) ? text : 'on asetettu.'}`);

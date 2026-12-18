@@ -1,5 +1,5 @@
 import type { Config } from './config';
-import { NET_TYPES, type MapState, type NetType, type Point } from './types';
+import { NET_TYPES, type GpsTrouble, type MapState, type NetType, type Point } from './types';
 
 const EARTH = 6_371_000;
 const rad = (d: number) => (d * Math.PI) / 180;
@@ -171,11 +171,12 @@ export class LocationGate {
   }
 
   /** Striimaajalle kerrottava tila. Ei sisällä koordinaatteja. */
-  status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'visible' {
+  status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'soon' | 'visible' {
     if (!this.enabled) return 'off';
     if (this.save.hidden) return 'hidden';
     if (!this.raw || now - this.raw.at > FRESH_MS) return 'nosignal';
-    return this.isPrivate(this.raw.point) ? 'private' : 'visible';
+    if (this.isPrivate(this.raw.point)) return 'private';
+    return this.current ? 'visible' : 'soon';
   }
   /** Vain sää- ja paikannimipalvelulle, joka pyöristää tämän noin kilometriin. */
   get areaPoint() { return this.area; }
@@ -304,13 +305,14 @@ function power(b: Record<string, unknown>) {
 }
 
 /** Akku, laturi ja yhteys samasta viestistä. Kelpaa myös ilman sijaintia tai epätarkan sijainnin kanssa. */
-export function parseStatus(body: unknown, now: number): { battery?: number; charging?: boolean; net?: NetType; signal?: number } | null {
+export function parseStatus(body: unknown, now: number): { battery?: number; charging?: boolean; net?: NetType; signal?: number; gps?: GpsTrouble } | null {
   if (!body || typeof body !== 'object') return null;
   const b = body as Record<string, unknown>;
   if (b._type !== undefined && b._type !== 'location') return null;
   const sent = num(b.tst, 0, 1e11);
   if (sent !== undefined && now - sent * 1000 > 2 * 60_000) return null;
   const net = NET_TYPES.find((n) => n === b.net), signal = num(b.signal, 0, 4);
-  const status = { ...power(b), ...(net ? { net } : {}), ...(signal === undefined ? {} : { signal: Math.round(signal) }) };
+  const why = (['off', 'weak', 'saver', 'none'] as const).find((w) => w === b.gps);
+  const status = { ...power(b), ...(net ? { net } : {}), ...(signal === undefined ? {} : { signal: Math.round(signal) }), ...(why ? { gps: { why, meters: num(b.gpsAcc, 0, 1e6) ?? null } } : {}) };
   return Object.keys(status).length ? status : null;
 }
