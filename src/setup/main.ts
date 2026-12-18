@@ -15,12 +15,19 @@ const button = (label: string, run: () => void, kind = '') => {
   b.addEventListener('click', run);
   return b;
 };
+/** Heti päivityksen jälkeen palvelimen osat vaihtuvat eri aikaan, ja se vastaa hetken virhetekstillä. Silloin odotetaan ja yritetään itse uudelleen. */
 async function post<T>(path: string, body: object = {}): Promise<T> {
-  const r = await fetch(`/api/me/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
-  if (r.status === 401) { location.reload(); throw new Error('Kirjaudu uudelleen'); }
-  const data = (await r.json()) as T & { error?: string };
-  if (!r.ok) throw new Error(data.error ?? `Virhe ${r.status}`);
-  return data;
+  for (let left = 8; ; left--) {
+    const r = await fetch(`/api/me/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }).catch(() => { throw new Error('Ei yhteyttä. Yritä uudelleen.'); });
+    if (r.status === 401) { location.reload(); throw new Error('Kirjaudu uudelleen'); }
+    const data = (await r.json().catch(() => null)) as (T & { error?: string }) | null;
+    if (data && r.ok) return data;
+    if (data?.error) throw new Error(data.error);
+    if (r.status < 500 && r.status !== 404) throw new Error(`Palvelin ei hyväksynyt pyyntöä (${r.status}). Lataa sivu uudelleen.`);
+    if (left <= 1) throw new Error('Palvelin ei vastaa vielä. Odota pari minuuttia ja yritä uudelleen.');
+    say('Palvelin päivittyy. Yritetään itsestään uudelleen, odota hetki.');
+    await new Promise((done) => setTimeout(done, 4000));
+  }
 }
 const attempt = (f: () => Promise<void>) => () => { f().catch((e: Error) => say(e.message)); };
 

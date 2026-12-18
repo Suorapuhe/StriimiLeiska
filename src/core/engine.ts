@@ -22,6 +22,8 @@ const CHAT_LINES = 40;
 const COLLECTED = new Set<StreamEvent['type']>(['location', 'phone', 'health', 'place', 'weather']);
 const READINGS = new Set<StreamEvent['type']>(['location', 'phone', 'health']);
 const APP_SILENT_MS = 3 * 60_000;
+/** Kellarissa tai hississä voi katketa myös netti. Kartta, kaupunki ja sää jäävät silloin viimeiseen paikkaan. */
+const APP_GONE_MS = 30 * 60_000;
 const EARLY_VOTE_MS = 20_000, VOTE_REST_MS = 20_000;
 /** Kickin rajapinta voi kertoa vanhaa tietoa hetken, joten yksi "ei livenä" -vastaus ei vielä riitä. */
 const LIVE_DOUBT_MS = 90_000;
@@ -186,7 +188,7 @@ export class Engine {
   }
   heardApp(now: number) { this.appAt = now; }
   /** Sovellus pakotettiin kiinni tai puhelin sammui: se ei ehdi kertoa siitä, joten vanhat tiedot poistuvat ruudulta itsestään. */
-  private away(now: number) { return !this.collecting || (this.appAt !== null && now - this.appAt > APP_SILENT_MS); }
+  private away(now: number, ms = APP_SILENT_MS) { return !this.collecting || (this.appAt !== null && now - this.appAt > ms); }
   /** Lopetus poistaa heti myös viimeisimmät lukemat, joten ruudulle ei jää vanhoja tietoja. */
   collect(on: boolean, now: number) {
     if (this.collecting === on) return;
@@ -503,7 +505,7 @@ export class Engine {
   }
 
   publicState(now: number): PublicState {
-    const goals = this.config.goals, away = this.away(now);
+    const goals = this.config.goals, away = this.away(now), gone = this.away(now, APP_GONE_MS);
     const goal = goals.find((g) => g.target > this.subs) ?? goals.at(-1);
     const missions = this.missionsVisible(now) ? this.missions : [];
     const pc = this.vote ? percents(this.vote.ballot.counts()) : [];
@@ -511,15 +513,15 @@ export class Engine {
       theme: this.config.theme, scene: this.scene, sceneEndsAt: this.sceneEndsAt, calm: this.calm, camera: this.camera, micMuted: this.micMuted, sounds: this.config.sounds,
       hiddenWidgets: this.config.hiddenWidgets,
       info: {
-        weather: !away && this.weather && now - this.weather.at < WEATHER_HIDE_MS ? this.weather.text : null, tz: this.place?.tz ?? null,
-        place: !away && this.place ? `${this.place.city}, ${this.place.country}` : null,
+        weather: !gone && this.weather && now - this.weather.at < WEATHER_HIDE_MS ? this.weather.text : null, tz: this.place?.tz ?? null,
+        place: !gone && this.place ? `${this.place.city}, ${this.place.country}` : null,
         net: !away && this.net && now - this.net.at < NET_HIDE_MS ? { type: this.net.type, bars: this.net.bars, stale: now - this.net.at > NET_STALE_MS } : null,
         battery: away ? null : this.battery && {
           percent: this.battery.percent, charging: this.battery.charging, stale: now - this.battery.at > BATTERY_STALE_MS,
         },
       },
-      heading: away ? null : this.location.publicHeading,
-      speedKmh: away ? null : this.location.speedKmh(now),
+      heading: gone ? null : this.location.publicHeading,
+      speedKmh: gone ? null : this.location.speedKmh(now),
       health: away ? { heartRate: null, heartRateStale: false, steps: null } : this.healthView(now),
       goal: goal ? { current: this.subs, target: goal.target, label: goal.label } : null,
       subathon: this.subathon.view(now),
@@ -539,7 +541,7 @@ export class Engine {
 
   dashboard(now: number): Omit<Dashboard, 'overlays' | 'kick' | 'mic' | 'botAt' | 'chatWrite' | 'mapBroken'> {
     return {
-      chat: this.chatLines, missions: this.missions, location: this.away(now) && this.location.status(now) === 'visible' ? 'nosignal' : this.location.status(now), safePlaces: this.location.safePlaces,
+      chat: this.chatLines, missions: this.missions, location: this.away(now, APP_GONE_MS) && ['visible', 'last'].includes(this.location.status(now)) ? 'nosignal' : this.location.status(now), safePlaces: this.location.safePlaces,
       phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, gpsTrouble: this.gpsTrouble, collecting: this.collecting, areaReady: this.location.areaPoint !== null, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
     };
   }
@@ -562,7 +564,7 @@ export class Engine {
 
   publicMap(now: number): MapState {
     const map = this.location.publicMap();
-    return this.away(now) && !this.location.demoing ? { ...map, position: null } : map;
+    return this.away(now, APP_GONE_MS) && !this.location.demoing ? { ...map, position: null } : map;
   }
 }
 

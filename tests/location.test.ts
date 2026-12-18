@@ -425,10 +425,11 @@ test('pakotettu sulkeminen: hiljentyneen sovelluksen tiedot poistuvat, ja lyhyt 
   const seen = (t: number) => { e.tick(t); const s = e.publicState(t); return [e.publicMap(t).position !== null, s.info.battery !== null, s.info.place !== null, s.health.steps !== null, s.heading !== null]; };
   app(0);
   assert.deepEqual(seen(2 * MIN), [true, true, true, true, true], 'tunneli tai hissi');
-  assert.deepEqual(seen(4 * MIN), [false, false, false, false, false]);
-  app(5 * MIN); assert.deepEqual(seen(5 * MIN), [true, true, true, true, true], 'palaa heti, kun sovellus palaa');
+  assert.deepEqual(seen(4 * MIN), [true, false, true, false, true], 'kellari ilman nettiä: kartta ja kaupunki jäävät');
+  assert.deepEqual(seen(31 * MIN), [false, false, false, false, false]);
+  app(35 * MIN); assert.deepEqual(seen(35 * MIN), [true, true, true, true, true], 'palaa heti, kun sovellus palaa');
   // Muun ohjelman harva lähetys ei katoa, vaikka sovellusta on käytetty aiemmin.
-  h.event({ type: 'phone', battery: 70 }, 20 * MIN); assert.equal(e.publicState(30 * MIN).info.battery?.percent, 70);
+  h.event({ type: 'phone', battery: 70 }, 80 * MIN); assert.equal(e.publicState(90 * MIN).info.battery?.percent, 70);
 });
 
 test('overlay saa reitistä vain uudet pisteet, ja lopputulos on sama kuin koko reitti', () => {
@@ -454,4 +455,31 @@ test('overlay saa reitistä vain uudet pisteet, ja lopputulos on sama kuin koko 
   assert.ok(map.route.flat().length > 300 && steps > 500 && full < 25, `${map.route.flat().length} pistettä, ${steps} osaa, ${full} kokonaista`);
   assert.ok(biggest < 400); assert.ok(!panel.includes('map') && !panel.includes('step'));
   view.closed(); p.closed();
+});
+
+test('ravintola: kartta jää viimeiseen paikkaan ilman GPS:ää, myös palvelimen käynnistyttyä uudelleen', () => {
+  const MIN = 60_000, h = setup(on()), e = h.engine;
+  for (let i = 0; i < 5; i++) { h.event({ type: 'location', lat: 60.5 + i * 1e-3, lon: 25.5 }, i * 10_000); e.tick(i * 10_000); }
+  const spot = e.publicMap(MIN).position; assert.ok(spot);
+  const inside = (x: typeof e, from: number, to: number) => { for (let t = from; t < to; t += 30_000) { x.heardApp(t); x.handle({ id: `r${t}`, source: 'demo', type: 'phone', battery: 70, gps: { why: 'none', meters: null } } as never, t); x.tick(t); } };
+  inside(e, MIN, 90 * MIN);
+  assert.deepEqual(e.publicMap(90 * MIN).position, spot); assert.equal(e.dashboard(90 * MIN).location, 'last');
+  const saved = () => JSON.parse(JSON.stringify(e.save())), again = (c = on()) => setup(c, saved()).engine;
+  const fresh = again(); fresh.heardApp(90 * MIN); fresh.tick(90 * MIN);
+  assert.deepEqual(fresh.publicMap(90 * MIN).position, spot, 'uudelleenkäynnistys');
+  const zone = { map: { ...on().map, privacyZones: [{ lat: 60.504, lon: 25.5, radiusM: 300 }] } };
+  assert.equal(again(zone as never).publicMap(90 * MIN).position, null, 'uusi suojattu alue');
+  fresh.tick(130 * MIN); assert.equal(fresh.publicMap(130 * MIN).position, null, 'yli kahden tunnin tauko');
+  e.location.setHidden(true); assert.equal(again().publicMap(90 * MIN).position, null, 'piilotettu ei palaa');
+  e.location.setHidden(false); assert.equal(again().publicMap(90 * MIN).position, null, 'avaus ei tuo vanhaa paikkaa');
+});
+
+test('lopetus ja lopetusruutu: paikka ei palaa uudelleenkäynnistyksessä', () => {
+  for (const end of ['collect', 'finish'] as const) {
+    const h = setup(on()), e = h.engine;
+    for (let i = 0; i < 5; i++) { h.event({ type: 'location', lat: 60.5 + i * 1e-3, lon: 25.5 }, i * 10_000); e.tick(i * 10_000); }
+    if (end === 'collect') e.collect(false, 60_000); else e.location.finish(60_000);
+    const again = setup(on(), JSON.parse(JSON.stringify(e.save()))).engine;
+    again.collect(true, 61_000); again.tick(61_000); assert.equal(again.publicMap(61_000).position, null, end);
+  }
 });

@@ -28,6 +28,8 @@ export interface LocationSave {
   lastAt: number;
   /** Itse lisätyt ja striimin alussa automaattisesti piilotetut paikat */
   safe?: { point: Point; radiusM: number; seed: [number, number]; at: number; auto: boolean }[];
+  /** Kartalla näkyvä paikka, jotta kartta ei katoa, jos palvelin käynnistyy uudelleen GPS:n ollessa poikki. Poistuu samalla hetkellä kuin paikka kartalta. */
+  here?: { point: Point; heading: number };
   /** Milloin puhelimesta kuultiin viimeksi. Pitkä tauko tarkoittaa uutta lähtöpaikkaa. */
   heardAt?: number;
   /** Striimi alkoi ilman tuoretta sijaintia: seuraava sijainti piilotetaan lähtöpaikkana */
@@ -95,6 +97,8 @@ export class LocationGate {
   constructor(private cfg: Config['map'], saved: LocationSave | undefined, private random: () => number) {
     this.save = saved ?? { seeds: [], hidden: false, route: [], pins: [], distance: 0, lastAt: 0 };
     while (this.save.seeds.length < cfg.privacyZones.length) this.save.seeds.push([random(), random()]);
+    const here = this.save.here;
+    if (here && this.enabled && !this.save.hidden && !this.isPrivate(here.point)) { this.current = here.point; this.heading = here.heading; } else this.save.here = undefined;
   }
 
   /** Uudessa asennuksessa kartta on pois, kunnes striimaaja avaa sen itse tai suojaa jonkin paikan. Suoja on vapaaehtoinen. */
@@ -117,7 +121,7 @@ export class LocationGate {
     this.cut();
   }
 
-  private cut() { this.current = null; this.broken = true; this.track = []; this.kmh = 0; }
+  private cut() { this.current = null; this.save.here = undefined; this.broken = true; this.track = []; this.kmh = 0; }
 
   /** Nopeus pelkkänä lukuna samoista viivästetyistä pisteistä kuin kartta. Piilossa ja yksityisyysalueella null. */
   speedKmh(now: number): number | null {
@@ -223,10 +227,10 @@ export class LocationGate {
   }
 
   /** Striimaajalle kerrottava tila. Ei sisällä koordinaatteja. */
-  status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'soon' | 'visible' {
+  status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'soon' | 'visible' | 'last' {
     if (!this.enabled) return 'off';
     if (this.save.hidden) return 'hidden';
-    if (!this.raw || now - this.raw.at > FRESH_MS) return 'nosignal';
+    if (!this.raw || now - this.raw.at > FRESH_MS) return this.current ? 'last' : 'nosignal';
     if (this.isPrivate(this.raw.point)) return 'private';
     return this.current ? 'visible' : 'soon';
   }
@@ -297,6 +301,8 @@ export class LocationGate {
       const step = Math.floor((now - this.demo.from) / DEMO_STEP_MS);
       if (step >= DEMO_WALK.length || this.save.hidden) this.demo = null; else this.demo.step = Math.max(0, step);
     }
+    // Näin pitkän tauon jälkeen striimi on yleensä ohi, ja seuraava paikka on uusi lähtöpaikka.
+    if (this.current && now - (this.save.heardAt ?? now) > NEW_START_MS) this.cut();
     if (this.save.lastAt && now - this.save.lastAt > ROUTE_TTL_MS && this.save.route.length) this.reset();
     if (this.save.safe?.some((z) => z.auto && now - z.at > SAFE_AUTO_TTL_MS)) this.save.safe = this.save.safe.filter((z) => !z.auto || now - z.at <= SAFE_AUTO_TTL_MS);
     if (this.save.past?.some((z) => now - z.at > SAFE_AUTO_TTL_MS)) this.save.past = this.save.past.filter((z) => now - z.at <= SAFE_AUTO_TTL_MS);
@@ -323,6 +329,7 @@ export class LocationGate {
     if (this.broken) { this.save.route.push([]); this.broken = false; }
     this.save.route.at(-1)!.push(p);
     this.current = p;
+    this.save.here = { point: p, heading: this.heading };
     let total = this.save.route.reduce((n, s) => n + s.length, 0);
     // Poistetaan kerralla isompi pätkä: muuten koko reitti lähtisi overlayhin jokaisen uuden pisteen jälkeen.
     if (total > MAX_POINTS) for (; total > MAX_POINTS - 200; total--) {

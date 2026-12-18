@@ -150,7 +150,7 @@ export class Room {
         // Ei chat-komentona: "olen kotona" ei kuulu julkiseen chattiin.
         const gate = this.o.engine().location;
         const area = msg.area === 'rural' ? 'rural' : 'town';
-        const text = msg.type === 'showmap' ? (gate.open(now, true) ? (gate.status(now) === 'visible' ? 'Kartta näkyy' : gate.status(now) === 'nosignal' ? 'Kartta on päällä ja tulee näkyviin, kun puhelin lähettää paikan' : 'Kartta on päällä ja tulee näkyviin viiveen jälkeen') : 'Kartta on päällä, mutta olet asetussivulla lisätyllä alueella. Poista alue asetussivulta tai lähde alueelta.')
+        const text = msg.type === 'showmap' ? (gate.open(now, true) ? (['visible', 'last'].includes(gate.status(now)) ? 'Kartta näkyy' : gate.status(now) === 'nosignal' ? 'Kartta on päällä ja tulee näkyviin, kun puhelin lähettää paikan' : 'Kartta on päällä ja tulee näkyviin viiveen jälkeen') : 'Kartta on päällä, mutta olet asetussivulla lisätyllä alueella. Poista alue asetussivulta tai lähde alueelta.')
           : msg.type === 'showplaces' ? (gate.clearSafePlaces(now), gate.enabled ? 'Itse piilotetut paikat poistettu' : 'Suojat poistettu. Avaa kartta: Näytä kartta')
           : gate.hideHere(now, false, area) ? `Paikka piilotettu vähintään ${area === 'rural' ? '3 kilometrin' : '500 metrin'} säteellä. Kartta tulee näkyviin, kun lähdet alueelta.`
             : 'Puhelimelta ei ole tullut GPS-paikkaa 10 minuuttiin, joten paikkaa ei voitu piilottaa. Avaa puhelimen sovellus ja paina Aloita. Kartan saa pois: !map hide';

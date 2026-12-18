@@ -109,7 +109,7 @@ $('help').append(
 type Level = 'good' | 'warn' | 'bad' | 'idle';
 const PLACE: Record<Dashboard['location'], [string, Level]> = {
   visible: ['Näkyy', 'warn'], private: ['Piilossa', 'good'], hidden: ['Piilossa', 'good'],
-  nosignal: ['Ei signaalia', 'idle'], soon: ['Tulossa', 'warn'], off: ['Pois', 'idle'],
+  last: ['Näkyy', 'warn'], nosignal: ['Ei signaalia', 'idle'], soon: ['Tulossa', 'warn'], off: ['Pois', 'idle'],
 };
 const ago = (at: number | null) => {
   if (!at) return 'Ei yhteyttä';
@@ -139,7 +139,7 @@ function render() {
     ['Katsojat', k?.viewers != null ? number(k.viewers) : '–', !k ? 'Kick ei kytketty' : k.live ? 'Live' : 'Ei livenä', k?.live ? 'good' : 'idle'],
     ['Tilaajat', k?.subs != null ? number(k.subs) : '–', state.goal ? `Subigoalissa ${number(state.goal.current)}` : 'Ei subigoalia', 'idle'],
     ['Akku', b ? `${b.percent} %` : '–', !b ? 'Ei tietoa' : b.charging === null ? 'Laturi ei tiedossa' : b.charging ? 'Latautuu' : 'Ei laturissa', !b ? 'idle' : b.percent <= 20 || b.charging === false ? 'bad' : 'good'],
-    ['Kartta', PLACE[dash.location][0], dash.location === 'off' ? 'Paina Näytä kartta' : dash.location === 'private' ? 'Suojattu paikka' : dash.location === 'hidden' ? 'Piilotit itse' : dash.location === 'soon' ? 'Näkyy viiveen jälkeen' : dash.location === 'nosignal' ? 'Puhelin ei lähetä paikkaa' : dash.mapBroken ? 'Overlay ei piirrä karttaa' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
+    ['Kartta', PLACE[dash.location][0], dash.location === 'off' ? 'Paina Näytä kartta' : dash.location === 'private' ? 'Suojattu paikka' : dash.location === 'hidden' ? 'Piilotit itse' : dash.location === 'soon' ? 'Näkyy viiveen jälkeen' : dash.location === 'last' ? 'Viimeisin paikka' : dash.location === 'nosignal' ? 'Puhelin ei lähetä paikkaa' : dash.mapBroken ? 'Overlay ei piirrä karttaa' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
     ['Puhelin', dash.collecting ? ago(dash.phoneAt) : 'Pois', state.info.net ? `${state.info.net.type ?? 'Verkko'}${state.info.net.bars === null ? '' : `, kenttä ${state.info.net.bars}/4`}` : 'GPS ja akku', link(dash.phoneAt, 3 * 60_000)],
     ['Paikka', state.info.place?.split(',')[0] ?? 'Ei vielä', gpsNote(), !dash.collecting ? 'idle' : !dash.gpsAt ? 'bad' : link(dash.gpsAt, 3 * 60_000) === 'bad' ? 'bad' : state.info.place ? 'good' : 'warn'],
     ['Kello', state.health.heartRate ? `${state.health.heartRate} bpm` : ago(dash.watchAt), 'Syke ja askeleet', link(dash.watchAt, 20 * 60_000)],
