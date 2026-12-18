@@ -28,6 +28,15 @@ class AppTest {
         for (bad in listOf(p(), p(0), p(0b100, 72), p(1, 72), p(0, 0), p(1, 0, 4))) assertNull(bad)
     }
 
+    @Test fun `Da Fit -kellon viestit`() {
+        fun b(vararg v: Int) = ByteArray(v.size) { v[it].toByte() }
+        assertEquals(listOf(0xfe, 0xea, 0x20, 6, 0x6d, 0), DaFit.measure(DaFit.header("MOYOUNG-V2")).map { it.toInt() and 0xff })
+        assertEquals(DaFit.V1, DaFit.header("MOYOUNG\u0000"))
+        assertEquals(84, DaFit.heart(b(0xfe, 0xea, 0x20, 6, 0x6d, 84)))
+        for (bad in listOf(b(), b(0xfe, 0xea, 0x20, 6, 0x6d, 0), b(0xfe, 0xea, 0x20, 6, 0x6d, 255), b(0xfe, 0xea, 0x20, 6, 0x6b, 97), b(1, 2, 3, 4, 0x6d, 84))) assertNull(DaFit.heart(bad))
+        assertEquals(8319L, DaFit.steps(b(0x7f, 0x20, 0, 0xf4, 0x1a, 0, 0x59, 1, 0))); assertNull(DaFit.steps(b(1, 2, 3)))
+    }
+
     @Test fun `verkon laji ja palkit`() {
         assertEquals("4G", Network.name(13, 0)); assertEquals("5G", Network.name(13, 3)); assertEquals("5G", Network.name(20, 0)); assertNull(Network.name(0, 0))
         assertEquals(4, Network.wifiBars(-50)); assertEquals(0, Network.wifiBars(-95)); assertNull(Network.wifiBars(Int.MIN_VALUE))
@@ -36,6 +45,7 @@ class AppTest {
     @Test fun `viestit ovat hubin muodossa`() {
         val l = JSONObject(Messages.location(60.1, 24.9, 5f, 1_800_000_000_999, Messages.Phone(80, null, "5G", 3)))
         assertEquals(1_800_000_000L, l.getLong("tst")); assertEquals(80, l.getInt("battery")); assertFalse(l.has("charging")); assertEquals("5G", l.getString("net")); assertEquals(3, l.getInt("signal"))
+        assertFalse(JSONObject(Messages.location(60.1, 24.9, 5f, null, Messages.Phone(80, null, null, null))).has("tst"))
         val s = JSONObject(Messages.status(Messages.Phone(80, true, null, null)))
         assertFalse(s.has("lat")); assertEquals(true, s.getBoolean("charging")); assertFalse(s.has("net"))
         assertEquals("""{"daily_totals":[{"date":"2026-12-18","steps":9000}]}""", JSONObject(Messages.steps("2026-12-18", 9000)).toString().replace("""{"steps":9000,"date":"2026-12-18"}""", """{"date":"2026-12-18","steps":9000}"""))

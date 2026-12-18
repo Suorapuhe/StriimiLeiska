@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { parsePhone } from '../src/core/location';
 import { sensorKey } from '../src/hub/security';
 import { Kick } from '../src/kick/client';
+import { GiftGate } from '../src/kick/gifts';
 import { parseKick } from '../src/kick/events';
 import { Surroundings } from '../src/services/surroundings';
 
@@ -94,4 +95,21 @@ test('sää ja paikka: palveluille lähtee vain karkea sijainti, ja toisen katko
   down = true; await s.tick([24.94921, 60.18423], 20 * 60_000); assert.equal(events.length, 3);
   down = false; await s.tick([24.94921, 60.18423], 21 * 60_000); assert.equal(events.length, 3, 'ei heti');
   await s.tick([24.94921, 60.18423], 23 * 60_000); assert.equal(events.length, 5, 'katkon jälkeen yritetään pian uudelleen');
+});
+
+test('lahjasubit: yksi ilmoitus lahjoittajasta, eikä saajia ilmoiteta', () => {
+  const b = { broadcaster: who(1, 'Pomo') };
+  const sub = (id: number) => parseKick('channel.subscription.new', `S${id}`, { ...b, subscriber: who(id, `s${id}`), duration: 1 })!;
+  const gift = (id: string, ...g: number[]) => parseKick('channel.subscription.gifts', id, { ...b, gifter: who(3, 'Mikko'), giftees: g.map((n) => who(n, `s${n}`)) })!;
+  const gate = new GiftGate();
+  // Saaja 10 ennen lahjaa, 11 sen jälkeen, ja lahja kahdessa osassa. 99 on oikea uusi subi.
+  for (const k of [sub(10), sub(99), gift('G1', 10, 11), sub(11), gift('G2', 12)]) assert.equal(gate.hold(k, 0), true);
+  assert.deepEqual(gate.due(2000), []);
+  assert.deepEqual(gate.due(3000).map((k) => k.event).map((e) => e.type === 'gift' && [e.name, e.count]), [['Mikko', 3]]);
+  assert.equal(gate.hold(sub(12), 4000), true);
+  assert.deepEqual(gate.due(60_000).map((k) => k.subscriber), [99]);
+  assert.equal(gate.next(60_000), null);
+  const renewal = parseKick('channel.subscription.renewal', 'R', { ...b, subscriber: who(7, 'Aino'), duration: 3 })!;
+  assert.equal(gate.hold(renewal, 0), false, 'jatkuva subi näkyy heti');
+  assert.equal(gate.hold(parseKick('channel.followed', 'F', { ...b, follower: who(5, 'x') })!, 0), false);
 });

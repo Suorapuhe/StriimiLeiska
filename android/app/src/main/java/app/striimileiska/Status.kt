@@ -6,16 +6,21 @@ object Status {
     @Volatile var sentAt: Long? = null
     @Volatile var net = Net.OK
     @Volatile var gpsOn = true
+    /** Paikan tarkkuus metreinä. null = paikkaa ei ole vielä saatu */
+    @Volatile var accuracy: Int? = null
+    /** Viimeksi perille mennyt puhelimen tila */
+    @Volatile var phone: Messages.Phone? = null
     @Volatile var steps: Long? = null
+    @Volatile var watchSteps: Long? = null
     @Volatile var stepsState = StepsState.READY
     @Volatile var bpm: Int? = null
     @Volatile var heartState = HeartState.CONNECTING
 
     enum class Net { OK, OFFLINE, BAD_KEY }
     enum class StepsState { READY, OK, NONE, DENIED, ERROR }
-    enum class HeartState { CONNECTING, OK, LOST, BLUETOOTH_OFF, DENIED }
+    enum class HeartState { CONNECTING, OK, LOST, BLUETOOTH_OFF, DENIED, UNSUPPORTED }
 
     fun reset() {
-        sentAt = null; net = Net.OK; gpsOn = true; steps = null; stepsState = StepsState.READY; bpm = null; heartState = HeartState.CONNECTING
+        sentAt = null; net = Net.OK; gpsOn = true; accuracy = null; phone = null; steps = null; watchSteps = null; stepsState = StepsState.READY; bpm = null; heartState = HeartState.CONNECTING
     }
 }

@@ -1,6 +1,6 @@
 # Syke ja askeleet älykellosta
 
-Syke ja askeleet näkyvät oikeassa alakulmassa. Lukema näkyy vain, kun dataa tulee.
+Syke ja askeleet näkyvät nopeuden vieressä: oikeassa yläkulmassa, tai oikeassa alakulmassa, kun subigoal tai subathon on käynnissä. Lukema näkyy vain, kun dataa tulee.
 
 > **Testaamatta oikealla kellolla.** Vastaanotto on testattu keinotekoisella datalla. Kokeile ennen striimiä.
 
@@ -22,6 +22,16 @@ StriimiLeiskan oma sovellus lukee askeleet Health Connectista ja sykkeen Bluetoo
 1. Tarkista, että kellon oma sovellus tallentaa askeleet Health Connectiin.
 2. Paina sovelluksessa **Ota askeleet käyttöön** ja salli askeleet, myös taustalla.
 3. Laita sykkeen lähetys päälle kellosta tai pue sykevyö ja paina **Valitse sykevyö tai kello**.
+
+### Da Fit -kello, esimerkiksi Denver
+
+Google Fitiä tai Health Connectia ei tarvita. StriimiLeiska lukee sykkeen ja askeleet suoraan kellosta.
+
+1. Yhdistä kello ensin Da Fit -sovellukseen niin kuin ennenkin ja pidä se ranteessa.
+2. Paina StriimiLeiskassa **Valitse sykevyö tai kello** ja valitse kellosi nimi.
+3. Älä ota käyttöön kohtaa **Ota askeleet käyttöön**, koska askeleet tulevat jo kellosta.
+
+Sovellus pyytää kelloa mittaamaan sykkeen noin 20 sekunnin välein, joten kellon akku kuluu nopeammin. Jos syke ei tule, sulje Da Fit ja yritä uudelleen. **Tätä ei ole testattu oikealla kellolla.**
 
 Muut tavat ovat alla.
 

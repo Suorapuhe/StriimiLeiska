@@ -8,8 +8,8 @@ object Messages {
     /** Puhelimen tila. net on 2G, 3G, 4G, 5G tai Wi-Fi ja signal 0–4. Tuntematon jätetään pois. */
     data class Phone(val battery: Int?, val charging: Boolean?, val net: String?, val signal: Int?)
 
-    fun location(lat: Double, lon: Double, accuracy: Float, atMs: Long, phone: Phone): String =
-        JSONObject().put("lat", lat).put("lon", lon).put("acc", accuracy.toDouble()).put("tst", atMs / 1000).with(phone).toString()
+    fun location(lat: Double, lon: Double, accuracy: Float, atMs: Long?, phone: Phone): String =
+        JSONObject().put("lat", lat).put("lon", lon).put("acc", accuracy.toDouble()).apply { atMs?.let { put("tst", it / 1000) } }.with(phone).toString()
 
     /** Sama ilman paikkaa: laturi ja yhteys näkyvät myös sisällä, missä GPS ei toimi. */
     fun status(phone: Phone): String = JSONObject().with(phone).toString()

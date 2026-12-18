@@ -150,7 +150,7 @@ function chat() {
 }
 
 const GROUPS: [string, [string, string][]][] = [
-  ['Kartta ja ruutu', [['Piilota kartta', '!map hide'], ['Näytä kartta', '!map show'], ['Piilota syke', '!health hide'], ['Näytä syke', '!health show'], ['Toinen kamera', '!cam'], ['Rauhallinen tila', '!calm']]],
+  ['Kartta ja ruutu', [['Piilota kartta', '!map hide'], ['Näytä kartta', '!map show'], ['Piilota syke ja askeleet', '!health hide'], ['Näytä syke ja askeleet', '!health show'], ['Toinen kamera', '!cam'], ['Rauhallinen tila', '!calm']]],
   ['Tehtävät ruudulla', [['Näytä', '!tasks'], ['Piilota', '!tasks hide']]],
   ['Äänestykset', [['1/2-äänestys', '!vote'], ['Lopeta 1/2', '!vote stop'], ['Lopeta polli', '!poll stop']]],
   ['Subathon', [['Aloita', '!subathon start'], ['Tauko', '!subathon pause'], ['Jatka', '!subathon resume'], ['+10 min', '!subathon add 10'], ['Happy hour x2', '!happyhour2'], ['Happy hour pois', '!happyhour off'], ['Pois', '!subathon off']]],

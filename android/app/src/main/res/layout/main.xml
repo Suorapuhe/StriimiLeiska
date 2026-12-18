@@ -10,6 +10,8 @@
         <LinearLayout android:id="@+id/lines" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/card" android:padding="16dp" android:divider="@drawable/gap" android:showDividers="middle">
             <TextView style="@style/Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/location" />
             <TextView android:id="@+id/locationState" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView style="@style/Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/phone" />
+            <TextView android:id="@+id/phoneState" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" />
             <TextView style="@style/Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/steps" />
             <TextView android:id="@+id/stepsState" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" />
             <Button android:id="@+id/steps" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" />
@@ -21,5 +23,6 @@
         <Button android:id="@+id/battery" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/battery_saver" />
         <Button android:id="@+id/paste" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" />
         <Button android:id="@+id/forget" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/forget" />
+        <TextView android:id="@+id/version" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" />
     </LinearLayout>
 </ScrollView>

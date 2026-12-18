@@ -10,8 +10,8 @@ import android.app.Activity
 import android.app.AlertDialog
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
+import android.bluetooth.BluetoothProfile
 import android.bluetooth.le.ScanCallback
-import android.bluetooth.le.ScanFilter
 import android.bluetooth.le.ScanResult
 import android.bluetooth.le.ScanSettings
 import android.content.ActivityNotFoundException
@@ -22,7 +22,6 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.os.ParcelUuid
 import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
@@ -55,6 +54,7 @@ class MainActivity : Activity() {
             val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
             v.setPadding(b.left, b.top, b.right, b.bottom); WindowInsets.CONSUMED
         }
+        text(R.id.version, getString(R.string.version, BuildConfig.VERSION_NAME))
         click(R.id.toggle) { if (Status.running) SendService.stop(this) else start() }
         click(R.id.panel) { startActivity(Intent(this, PanelActivity::class.java)) }
         click(R.id.paste) { paste() }
@@ -64,7 +64,12 @@ class MainActivity : Activity() {
         click(R.id.battery) { try { startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)) } catch (_: ActivityNotFoundException) { startActivity(Intent(Settings.ACTION_SETTINGS)) } }
     }
 
-    override fun onStart() { super.onStart(); tick.run() }
+    override fun onStart() {
+        super.onStart()
+        // Päivitys tai puhelimen virransäästö sammuttaa lähetyksen. Se jatkuu, kun avaat sovelluksen.
+        if (vault.sending && !Status.running && vault.address != null && granted(ACCESS_FINE_LOCATION)) SendService.start(this)
+        tick.run()
+    }
     override fun onStop() { main.removeCallbacks(tick); stopScan?.invoke(); super.onStop() }
 
     private fun click(id: Int, run: () -> Unit) = findViewById<Button>(id).setOnClickListener { run(); draw() }
@@ -90,14 +95,22 @@ class MainActivity : Activity() {
             Status.net == Status.Net.BAD_KEY -> getString(R.string.bad_key)
             Status.net == Status.Net.OFFLINE -> getString(R.string.no_net)
             !Status.gpsOn -> getString(R.string.gps_off)
-            else -> Status.sentAt?.let { getString(R.string.sent, DateFormat.getTimeInstance().format(Date(it))) } ?: getString(R.string.waiting_gps)
+            Status.accuracy == null -> getString(R.string.waiting_gps)
+            Status.accuracy!! > SendService.MAX_ACCURACY_M -> getString(R.string.gps_rough, Status.accuracy!!)
+            Status.sentAt == null -> getString(R.string.gps_found)
+            else -> getString(R.string.sent, DateFormat.getTimeInstance().format(Date(Status.sentAt!!)), Status.accuracy!!)
         })
+        val phone = Status.phone
+        text(R.id.phoneState, if (!on) getString(R.string.off) else if (phone == null) getString(R.string.phone_waiting) else listOfNotNull(
+            phone.battery?.let { getString(R.string.phone_battery, it) },
+            phone.charging?.let { getString(if (it) R.string.phone_charging else R.string.phone_unplugged) },
+            phone.net?.let { n -> phone.signal?.let { getString(R.string.phone_net, n, it) } ?: n }).joinToString(", "))
         val health = Steps.available(this)
         show(R.id.steps, health)
         text(R.id.steps, getString(if (vault.steps) R.string.steps_off else R.string.steps_on))
         text(R.id.stepsState, when {
             !health -> getString(R.string.steps_missing)
-            !vault.steps -> getString(R.string.off)
+            !vault.steps -> Status.watchSteps?.takeIf { on }?.let { getString(R.string.steps_watch, NumberFormat.getInstance().format(it)) } ?: getString(R.string.off)
             !on -> getString(R.string.steps_ready)
             else -> when (Status.stepsState) {
                 Status.StepsState.READY -> getString(R.string.steps_ready)
@@ -118,6 +131,7 @@ class MainActivity : Activity() {
                 Status.HeartState.LOST -> getString(R.string.heart_lost)
                 Status.HeartState.BLUETOOTH_OFF -> getString(R.string.bluetooth_off)
                 Status.HeartState.DENIED -> getString(R.string.bluetooth_denied)
+                Status.HeartState.UNSUPPORTED -> getString(R.string.heart_unsupported)
             }
         })
     }
@@ -181,22 +195,32 @@ class MainActivity : Activity() {
 
     @SuppressLint("MissingPermission") // kutsutaan vain luvan jälkeen
     private fun scan() {
-        val scanner = getSystemService(BluetoothManager::class.java)?.adapter?.takeIf { it.isEnabled }?.bluetoothLeScanner ?: return toast(R.string.bluetooth_off)
+        val manager = getSystemService(BluetoothManager::class.java)
+        val adapter = manager?.adapter?.takeIf { it.isEnabled } ?: return toast(R.string.bluetooth_off)
+        val scanner = adapter.bluetoothLeScanner ?: return toast(R.string.bluetooth_off)
         val found = mutableListOf<BluetoothDevice>()
         val names = ArrayAdapter<String>(this, android.R.layout.simple_list_item_1)
         val callback = object : ScanCallback() {
             override fun onScanResult(type: Int, r: ScanResult) {
-                if (found.any { it.address == r.device.address }) return
-                found += r.device; names.add(r.device.name ?: r.scanRecord?.deviceName ?: r.device.address)
+                val sure = r.scanRecord?.serviceUuids.orEmpty().any { it.uuid == Heart.SERVICE || it.uuid == DaFit.SERVICE }
+                add(r.device, r.device.name ?: r.scanRecord?.deviceName ?: if (sure) r.device.address else return, sure)
+            }
+            /** Laitteet, jotka varmasti kertovat sykkeen, tulevat listan alkuun. */
+            fun add(d: BluetoothDevice, name: String, first: Boolean) {
+                if (found.any { it.address == d.address }) return
+                val i = if (first) 0 else found.size
+                found.add(i, d); names.insert(name, i)
             }
         }
+        // Toiseen sovellukseen (Da Fit) yhdistetty kello ei näy haussa, joten kytketyt ja paritetut laitteet lisätään itse.
+        for (d in manager.getConnectedDevices(BluetoothProfile.GATT) + adapter.bondedDevices) callback.add(d, d.name ?: d.address, false)
         val dialog = AlertDialog.Builder(this).setTitle(R.string.heart_scan).setAdapter(names) { _, i ->
             vault.heart = found[i].address to (names.getItem(i) ?: found[i].address); restart(); draw()
         }.setNegativeButton(R.string.cancel, null).setOnDismissListener { stopScan?.invoke() }.show()
         val timeout = Runnable { if (found.isEmpty()) { toast(R.string.heart_none); dialog.dismiss() } else stopScan?.invoke() }
         stopScan = { stopScan = null; main.removeCallbacks(timeout); runCatching { scanner.stopScan(callback) } }
         main.postDelayed(timeout, 30_000)
-        scanner.startScan(listOf(ScanFilter.Builder().setServiceUuid(ParcelUuid(Heart.SERVICE)).build()), ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
+        scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
     }
 
     private companion object { const val LOCATION = 1; const val BLUETOOTH = 2; const val STEPS = 3 }

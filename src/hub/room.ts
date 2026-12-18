@@ -12,6 +12,7 @@ interface Client { socket: Socket; role: ClientRole; state: string; map: string;
 
 const AUTH_TIMEOUT_MS = 5000;
 const MESSAGES_PER_SECOND = 20;
+const APP_FIRST_MS = 2 * 60_000;
 
 export interface RoomOptions {
   /** Funktio, koska pilvessä moottori vaihtuu, kun asetuksia muutetaan. */
@@ -29,6 +30,7 @@ export interface RoomOptions {
 export class Room {
   private clients = new Set<Client>();
   private botAt: number | null = null;
+  private appAt = 0;
   constructor(private o: RoomOptions) {}
 
   private input(e: object, now: number) {
@@ -38,8 +40,11 @@ export class Room {
     const h = parseHealth(body, now);
     if (h) this.input({ type: 'health', ...h }, now);
   }
-  phone(body: unknown, now: number) {
+  /** `page` = viesti tuli selaimesta. Sovellus tietää akun ja paikan varmemmin, joten selain ei ohita sitä. */
+  phone(body: unknown, now: number, page = false) {
+    if (page && now - this.appAt < APP_FIRST_MS) return;
     const s = parseStatus(body, now);
+    if (s && !page) this.appAt = now;
     if (s) this.input({ type: 'phone', ...s }, now);
     const p = parsePhone(body, now);
     if (p) this.input({ type: 'location', ...p }, now);
@@ -88,7 +93,7 @@ export class Room {
       }
       if (client.role === 'sensor') {
         if (msg.type === 'health') this.health(msg, now);
-        if (msg.type === 'location') this.phone(msg, now);
+        if (msg.type === 'location') this.phone(msg, now, true);
         return;
       }
       // Overlay-avain on vain katseluun: sillä ei voi ohjata mitään. Se saa vain kertoa, mitä OBS vastasi mykistykseen.

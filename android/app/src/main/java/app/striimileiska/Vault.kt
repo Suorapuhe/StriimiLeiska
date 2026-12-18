@@ -35,6 +35,11 @@ class Vault(context: Context) {
         get() = prefs.getBoolean("steps", false)
         set(value) = prefs.edit { putBoolean("steps", value) }
 
+    /** Lähetys oli päällä. Jos puhelin tai päivitys sammutti sen, se jatkuu, kun sovellus avataan. */
+    var sending: Boolean
+        get() = prefs.getBoolean("sending", false)
+        set(value) = prefs.edit { putBoolean("sending", value) }
+
     /** Bluetooth-laitteen osoite ja nimi */
     var heart: Pair<String, String>?
         get() = prefs.getString("heart", null)?.let { it to (prefs.getString("heartName", null) ?: it) }

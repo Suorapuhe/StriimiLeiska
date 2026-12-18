@@ -8,10 +8,20 @@ export type ServerMessage =
   | { type: 'dash'; dash: Dashboard }
   | { type: 'reply'; text: string };
 
+/** Päivityksen jälkeen yhteys katkeaa hetkeksi. Jos palvelimella on uusi versio, sivu lataa sen itse, joten OBS:ää ei tarvitse päivittää käsin. */
+async function refresh() {
+  const script = document.querySelector<HTMLScriptElement>('script[type=module][src]')?.getAttribute('src');
+  if (!script) return;
+  try {
+    const r = await fetch(location.pathname, { cache: 'no-store' });
+    if (r.ok && !(await r.text()).includes(script)) location.reload();
+  } catch { /* yritetään seuraavalla yhteydellä */ }
+}
+
 /** Yhteys hubiin. Yhdistää uudelleen itsestään, jos hub käynnistyy uudestaan. */
 export function connect(key: string, onMessage: (m: ServerMessage) => void, onStatus?: (s: 'open' | 'closed' | 'denied') => void) {
   let ws: WebSocket;
-  let wait = 500;
+  let wait = 500, seen = false;
   // Pilvessä avain on muotoa "kanava.salaisuus", ja yhteys ohjataan oikealle kanavalle.
   const channel = /^(\d+)\./.exec(key)?.[1];
   const open = () => {
@@ -19,7 +29,7 @@ export function connect(key: string, onMessage: (m: ServerMessage) => void, onSt
     ws.onopen = () => ws.send(JSON.stringify({ type: 'auth', key }));
     ws.onmessage = (e) => {
       const m = JSON.parse(String(e.data)) as ServerMessage;
-      if (m.type === 'hello') { wait = 500; onStatus?.('open'); }
+      if (m.type === 'hello') { wait = 500; onStatus?.('open'); if (seen) void refresh(); seen = true; }
       onMessage(m);
     };
     ws.onclose = (e) => {

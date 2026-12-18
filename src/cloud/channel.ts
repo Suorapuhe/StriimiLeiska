@@ -3,6 +3,7 @@ import { parseConfig, type Config } from '../core/config';
 import { Engine, type SavedState } from '../core/engine';
 import { Room, type ClientRole } from '../hub/room';
 import { keyMatches, newKey } from '../hub/security';
+import { GiftGate } from '../kick/gifts';
 import type { KickEvent } from '../kick/events';
 import { Surroundings } from '../services/surroundings';
 import { channelAllowed, kickFor, outbound, type Env } from './env';
@@ -13,7 +14,7 @@ type KeyName = ClientRole | 'bot';
 type Keys = Record<KeyName, string>;
 interface Session { hash: string; until: number }
 
-const TICK_MS = 500, VIEWERS_MS = 60_000, SAVE_MS = 15_000, SESSION_MS = 30 * 24 * 3600_000, RESUBSCRIBE_MS = 12 * 3600_000, GIFT_MS = 5 * 60_000;
+const TICK_MS = 500, VIEWERS_MS = 60_000, SAVE_MS = 15_000, SESSION_MS = 30 * 24 * 3600_000, RESUBSCRIBE_MS = 12 * 3600_000;
 const newKeys = (): Keys => ({ overlay: newKey(), control: newKey(), sensor: newKey(), bot: newKey() });
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
@@ -30,7 +31,8 @@ export class Channel extends DurableObject<Env> {
   private savedAt = 0;
   private kick = { viewers: null as number | null, live: false, subs: null as number | null, lastAt: null as number | null, ok: false };
   private viewersAt = 0;
-  private giftees = new Map<number, number>();
+  private gifts = new GiftGate();
+  private giftTimer: ReturnType<typeof setTimeout> | null = null;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
@@ -147,13 +149,24 @@ export class Channel extends DurableObject<Env> {
     if (!this.active || k.broadcaster !== this.owner!.id) return;
     const now = Date.now();
     this.kick = { ...this.kick, lastAt: now, ok: true, ...(k.event.type === 'live' ? { live: k.event.on } : {}) };
-    for (const [id, until] of this.giftees) if (until < now) this.giftees.delete(id);
-    if (k.subscriber && this.giftees.delete(k.subscriber)) return;
-    for (const g of k.giftees) this.giftees.set(g, now + GIFT_MS);
+    if (this.gifts.hold(k, now)) return this.waitGifts(now);
     this.engine.tick(now);
     this.engine.handle(k.event, now);
     // Subit, Kicksit ja liven tila talteen heti. Chat riittää 15 sekunnin välein.
     await this.save(!this.timer || k.event.type !== 'chat');
+  }
+
+  private waitGifts(now: number) {
+    if (this.giftTimer) clearTimeout(this.giftTimer);
+    const ms = this.gifts.next(now);
+    this.giftTimer = ms === null ? null : setTimeout(() => {
+      const at = Date.now(), ready = this.gifts.due(at);
+      this.engine.tick(at);
+      for (const k of ready) this.engine.handle(k.event, at);
+      this.room.broadcast(at);
+      this.ctx.waitUntil(this.save(true));
+      this.waitGifts(at);
+    }, ms + 20);
   }
 
   /* ---- Puhelin ja kello ---- */

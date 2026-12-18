@@ -127,8 +127,10 @@ test('webhookista ruudulle: väärennös ja toisto eivät mene läpi', async () 
   assert.equal(o.state().feed[0].name, 'Aino');
   assert.equal(o.state().xp.total, 10, 'toisto laskettiin kerran');
   // Lahjasubien saajia ei lasketa toiseen kertaan.
+  await webhook('channel.subscription.new', { ...B, subscriber: who(10, 'b'), duration: 1 });
   await webhook('channel.subscription.gifts', { ...B, gifter: who(8, 'Mikko'), giftees: [who(9, 'a'), who(10, 'b')] });
   await webhook('channel.subscription.new', { ...B, subscriber: who(9, 'a'), duration: 1 });
+  await o.until(() => o.state().feed.length === 2);
   await webhook('kicks.gifted', { ...B, sender: who(11, 'Kalle'), gift: { amount: 500 } });
   await o.until(() => o.state().feed.length === 3);
   assert.deepEqual(o.state().feed.map((f: any) => f.name), ['Kalle', 'Mikko', 'Aino']);
