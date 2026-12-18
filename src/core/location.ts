@@ -49,6 +49,9 @@ const SAFE_AUTO_TTL_MS = 36 * 3600_000;
 const MAX_SAFE = 30;
 const NEW_START_MS = 2 * 3600_000;
 const FRESH_MS = 10 * 60_000;
+/** Testinapin keksitty kävely Senaatintorilla. Ei koskaan striimaajan oma paikka. */
+const DEMO_WALK: Point[] = [[24.9507, 60.1693], [24.9511, 60.1697], [24.9515, 60.1701], [24.9523, 60.1702], [24.9531, 60.1702], [24.9537, 60.1698], [24.9536, 60.1693], [24.9528, 60.1691], [24.9520, 60.1690]];
+const DEMO_STEP_MS = 3000;
 /** Striimi loppuu usein kotiin tai hotelliin, joten lopetuspaikka piilotetaan aina vähintään näin laajalta. */
 const END_RADIUS_M = 500;
 
@@ -68,6 +71,7 @@ export class LocationGate {
   private save: LocationSave;
   /** Viivästämätön paikka. Vain piilotusta varten: ei tallenneta eikä näytetä missään. */
   private raw: { point: Point; at: number } | null = null;
+  private demo: { from: number; step: number } | null = null;
   /** Lopetusruutu: reitti ei enää kasva, joten kotimatka ei näy. */
   frozen = false;
 
@@ -176,11 +180,27 @@ export class LocationGate {
    * Kompassi näkyy aina, mutta kun kartta on piilossa, suunta on 0 astetta.
    * Käännöksistä ja ajasta voisi muuten laskea reitin kotiin.
    */
-  get publicHeading() { return !this.cfg.enabled ? null : this.current && !this.save.hidden ? this.heading : 0; }
+  get publicHeading() {
+    if (this.demo) return this.demoMap()!.heading;
+    // Ilman karttaa ja puhelinta kompassilla ei ole mitään näytettävää.
+    if (!this.cfg.enabled && this.save.heardAt === undefined) return null;
+    return this.current && !this.save.hidden ? this.heading : 0;
+  }
   get heardAt() { return this.raw?.at ?? null; }
 
+  /** Näyttää kartan hetken keksityssä paikassa, jotta sen voi kokeilla myös kotona. */
+  startDemo(now: number): boolean {
+    if (this.save.hidden || this.publicMap().position) return false;
+    this.demo = { from: now, step: 0 };
+    return true;
+  }
+  private demoMap() {
+    const i = this.demo!.step, a = DEMO_WALK[Math.max(0, i - 1)]!, b = DEMO_WALK[Math.max(1, i)]!;
+    return { point: DEMO_WALK[i]!, heading: Math.round(bearing(a, b)) };
+  }
+
+  /** Ilman piilotettua kotia kartta on pois, mutta kaupunki ja sää tulevat silti viivästetystä paikasta. */
   push(lat: number, lon: number, now: number) {
-    if (!this.cfg.enabled) return;
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
     this.raw = { point: [lon, lat], at: now };
     // Ensimmäinen paikka tauon jälkeen on yleensä koti tai majoitus.
@@ -195,6 +215,10 @@ export class LocationGate {
   }
 
   tick(now: number) {
+    if (this.demo) {
+      const step = Math.floor((now - this.demo.from) / DEMO_STEP_MS);
+      if (step >= DEMO_WALK.length || this.save.hidden) this.demo = null; else this.demo.step = Math.max(0, step);
+    }
     if (this.save.lastAt && now - this.save.lastAt > ROUTE_TTL_MS && this.save.route.length) this.reset();
     if (this.save.safe?.some((z) => z.auto && now - z.at > SAFE_AUTO_TTL_MS)) this.save.safe = this.save.safe.filter((z) => !z.auto || now - z.at <= SAFE_AUTO_TTL_MS);
     const limit = now - this.cfg.delaySeconds * 1000;
@@ -203,7 +227,7 @@ export class LocationGate {
 
   private release(raw: Point, at: number, now: number) {
     this.area = raw;
-    if (this.frozen || this.isPrivate(raw)) return this.cut();
+    if (!this.cfg.enabled || this.frozen || this.isPrivate(raw)) return this.cut();
     this.measure(raw, at);
     const f = 10 ** this.cfg.decimals;
     const p: Point = [Math.round(raw[0] * f) / f, Math.round(raw[1] * f) / f];
@@ -235,6 +259,7 @@ export class LocationGate {
   }
 
   publicMap(): MapState {
+    if (this.demo && !this.save.hidden) return { position: this.demoMap(), route: [DEMO_WALK.slice(0, this.demo.step + 1)], pins: [] };
     if (!this.cfg.enabled || this.save.hidden) return { position: null, route: [], pins: [] };
     return {
       position: this.current && { point: this.current, heading: this.heading },

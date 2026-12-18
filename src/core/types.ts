@@ -22,7 +22,7 @@ type Payload =
   /** Lähetys alkoi tai päättyi Kickissä */
   | { type: 'live'; on: boolean }
   | { type: 'health'; heartRate?: number; steps?: number; date?: string }
-  | { type: 'place'; city: string; country: string; tz: string }
+  | { type: 'place'; city: string; country: string; tz: string | null }
   | { type: 'weather'; tempC: number; text: string };
 
 /** `id` on alustan viestitunniste. Sama id käsitellään vain kerran. */

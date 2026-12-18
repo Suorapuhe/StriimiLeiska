@@ -92,4 +92,6 @@ test('sää ja paikka: palveluille lähtee vain karkea sijainti, ja toisen katko
   assert.deepEqual(events, [{ type: 'place', city: 'Helsinki', country: 'Suomi', tz: 'Europe/Helsinki' }, { type: 'weather', tempC: -3.2, text: 'lumisadetta' }]);
   await s.tick([24.94921, 60.18423], 5 * 60_000); assert.equal(urls.length, 2, 'ei turhia pyyntöjä');
   down = true; await s.tick([24.94921, 60.18423], 20 * 60_000); assert.equal(events.length, 3);
+  down = false; await s.tick([24.94921, 60.18423], 21 * 60_000); assert.equal(events.length, 3, 'ei heti');
+  await s.tick([24.94921, 60.18423], 23 * 60_000); assert.equal(events.length, 5, 'katkon jälkeen yritetään pian uudelleen');
 });

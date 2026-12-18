@@ -104,6 +104,7 @@ function render() {
     ['Akku', b ? `${b.percent} %` : '–', !b ? 'Ei tietoa' : b.charging === null ? 'Laturi ei tiedossa' : b.charging ? 'Latautuu' : 'Ei laturissa', !b ? 'idle' : b.percent <= 20 || b.charging === false ? 'bad' : 'good'],
     ['Kartta', PLACE[dash.location][0], dash.location === 'off' ? 'Piilota koti asetuksissa' : dash.location === 'private' ? 'Suojattu alue' : dash.location === 'hidden' ? 'Piilotit itse' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
     ['Puhelin', ago(dash.phoneAt), 'GPS ja akku', link(dash.phoneAt, 3 * 60_000)],
+    ['Paikka', state.info.place?.split(',')[0] ?? 'Ei vielä', state.info.weather ?? (state.info.place ? 'Sää ei vielä tullut' : dash.phoneAt ? 'Tulee muutamassa minuutissa' : 'Tulee puhelimesta'), state.info.place ? 'good' : 'idle'],
     ['Kello', state.health.heartRate ? `${state.health.heartRate} bpm` : ago(dash.watchAt), 'Syke ja askeleet', link(dash.watchAt, 20 * 60_000)],
     ['Kick', k ? (k.ok ? 'Kunnossa' : 'Ei vastaa') : '–', k?.lastAt ? `Tapahtuma ${Date.now() - k.lastAt < 60_000 ? 'äsken' : ago(k.lastAt)}` : 'Ei tapahtumia', !k ? 'idle' : k.ok ? 'good' : 'bad'],
     ['Overlay', dash.overlays ? 'Auki' : 'Ei auki', dash.overlays > 1 ? `${dash.overlays} ikkunaa` : 'Striimin kuva', dash.overlays ? 'good' : 'bad'],
@@ -154,7 +155,7 @@ const GROUPS: [string, [string, string][]][] = [
   ['Äänestykset', [['1/2-äänestys', '!vote'], ['Lopeta 1/2', '!vote stop'], ['Lopeta polli', '!poll stop']]],
   ['Subathon', [['Aloita', '!subathon start'], ['Tauko', '!subathon pause'], ['Jatka', '!subathon resume'], ['+10 min', '!subathon add 10'], ['Happy hour x2', '!happyhour2'], ['Happy hour pois', '!happyhour off'], ['Pois', '!subathon off']]],
 ];
-const TESTS: [string, string][] = [['Seuraaja', 'follow'], ['Subi', 'sub'], ['10 lahjasubia', 'gift'], ['Raidi', 'raid'], ['Kicksit', 'kicks'], ['Kick-polli', 'kickpoll']];
+const TESTS: [string, string][] = [['Seuraaja', 'follow'], ['Subi', 'sub'], ['10 lahjasubia', 'gift'], ['Raidi', 'raid'], ['Kicksit', 'kicks'], ['Kick-polli', 'kickpoll'], ['Kartta', 'map']];
 const DEMO_COMMANDS: [string, string][] = [['Nollaa XP', '!xp 0'], ['Polli', '!poll Minne seuraavaksi? | Kauppahalli | Satama | Suomenlinna']];
 
 function button(label: string, run: () => void) {

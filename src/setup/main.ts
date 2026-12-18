@@ -95,7 +95,7 @@ function settings(c: Config) {
 
   const form = el('form', 'settings',
     el('h2', '', 'Kartta ja yksityisyys'),
-    el('p', '', 'Lisää ainakin kotisi. Kartta, paikka, sää ja nopeus toimivat vasta, kun alueita on vähintään yksi. Alueen sisällä karttaa ei näytetä. Käytä kaupungissa vähintään 300 metrin ja haja-asutusalueella vähintään 3000 metrin sädettä.'),
+    el('p', '', 'Lisää ainakin kotisi. Kartta toimii vasta, kun alueita on vähintään yksi. Paikkakunta, sää ja kompassi näkyvät ilmankin. Alueen sisällä karttaa ei näytetä. Käytä kaupungissa vähintään 300 metrin ja haja-asutusalueella vähintään 3000 metrin sädettä.'),
     zones, el('div', 'line', here, button('Lisää käsin', () => addZone(), 'quiet')),
     field('Piilota striimin lähtöpaikka', start, 'Suojaa hotellin ja muun majoituksen, jota et ole lisännyt. Valitse haja-asutus, jos talosi on ainoita lähimailla. Kaupungin nimi ja sää näkyvät silti.'),
     field('Viive sekunteina', delay, 'Sijainti näkyy katsojille näin paljon myöhässä. Suositus vähintään 120.'),

@@ -232,3 +232,31 @@ test('matka on kaikki liikkuminen yhteensä, eikä kyyti lisää askelia', () =>
   assert.ok(Math.abs(km - 11) <= 0.3, `matka ${km}`);
   assert.equal(engine.publicState(t).health.steps, 5000);
 });
+
+test('ilman piilotettua kotia kartta on pois, mutta kaupunki ja kompassi tulevat viiveellä', () => {
+  const { engine, event } = setup({});
+  assert.equal(engine.publicState(0).heading, null, 'ei puhelinta, ei kompassia');
+  event({ type: 'location', lat: 60.2, lon: 24.9 }, 0); event({ type: 'location', lat: 60.2005, lon: 24.9 }, 30_000);
+  engine.tick(119_000); assert.equal(engine.location.areaPoint, null);
+  engine.tick(200_000);
+  assert.deepEqual(engine.location.areaPoint, [24.9, 60.2005]);
+  const s = engine.publicState(200_000);
+  assert.deepEqual([s.heading, s.speedKmh, s.summary.km], [0, null, setup({}).engine.publicState(0).summary.km]);
+  assert.deepEqual(engine.publicMap(), { position: null, route: [], pins: [] });
+  assert.ok(!JSON.stringify([s, engine.publicMap(), engine.dashboard(200_000)]).includes('60.2'));
+});
+
+test('testikartta näyttää vain keksityn paikan ja loppuu itsestään', () => {
+  const { engine, event, say } = setup(on());
+  event({ type: 'location', lat: HOME.lat, lon: HOME.lon }, 0); engine.tick(1);
+  assert.equal(engine.publicMap().position, null);
+  assert.match(engine.test('map', 1000), /Senaatintori/);
+  engine.tick(8000); event({ type: 'location', lat: HOME.lat, lon: HOME.lon }, 8000); engine.tick(8001);
+  const map = engine.publicMap();
+  assert.ok(map.position && map.route[0]!.length > 1);
+  for (const [lon, lat] of [map.position.point, ...map.route.flat()]) assert.ok(Math.abs(lat - 60.1697) < 0.002 && Math.abs(lon - 24.952) < 0.003);
+  say('o', '!map hide', 9000, 'owner'); assert.equal(engine.publicMap().position, null);
+  assert.match(engine.test('map', 9000), /piilotettu/);
+  say('o', '!map show', 10_000, 'owner'); engine.test('map', 10_000); engine.tick(60_000);
+  assert.deepEqual([engine.publicMap().position, engine.save().location?.route], [null, []]);
+});

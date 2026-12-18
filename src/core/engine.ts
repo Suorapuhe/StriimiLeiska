@@ -41,7 +41,7 @@ export interface SavedState {
   seen: string[];
   xp?: XpSave;
   feed?: FeedItem[];
-  place?: { city: string; country: string; tz: string } | null;
+  place?: { city: string; country: string; tz: string | null } | null;
   weather?: { text: string; at: number } | null;
   scene?: { name: Scene; endsAt: number | null; stopping: boolean };
   micMuted?: boolean;
@@ -115,7 +115,7 @@ export class Engine {
   /** Vain muistissa: chattia ei tallenneta levylle. */
   private chatLines: ChatLine[] = [];
   private chatId = 0;
-  private place: { city: string; country: string; tz: string } | null = null;
+  private place: { city: string; country: string; tz: string | null } | null = null;
   private weather: { text: string; at: number } | null = null;
   private onEffect: (e: Effect) => void;
 
@@ -293,8 +293,8 @@ export class Engine {
         }
         break;
       case 'place':
-        if (!validTz(e.tz)) break;
-        this.place = { city: clean(e.city, 40), country: clean(e.country, 40), tz: e.tz };
+        if (e.tz !== null && !validTz(e.tz)) break;
+        this.place = { city: clean(e.city, 40), country: clean(e.country, 40), tz: e.tz ?? this.place?.tz ?? null };
         break;
       case 'weather': this.weather = { text: `${Math.round(e.tempC)} °C, ${clean(e.text, 30)}`, at: now }; break;
     }
@@ -333,7 +333,7 @@ export class Engine {
   }
 
   private today(now: number) {
-    return new Intl.DateTimeFormat('sv-SE', { timeZone: this.place?.tz }).format(now);
+    return new Intl.DateTimeFormat('sv-SE', { timeZone: this.place?.tz ?? undefined }).format(now);
   }
 
   /** Palkinto tulee kerran. Peruminen ottaa sen pois, joten edestakaisin merkitsemällä ei saa lisää XP:tä. */
@@ -385,6 +385,10 @@ export class Engine {
         if (this.kickPoll || this.poll) return 'Polli on jo ruudulla. Odota, että se loppuu.';
         this.kickPoll = new KickPoll({ id: 'testi', source: 'panel', type: 'kickpoll', at: now, title: 'Toimiiko testi?', remaining: 20, duration: 20, show: 5, options: [{ name: 'Kyllä', votes: 3 }, { name: 'Ei', votes: 1 }] }, now);
         break;
+      case 'map':
+        if (this.location.hidden) return 'Kartta on piilotettu. Kirjoita ensin: !map show';
+        if (!this.location.startDemo(now)) return 'Kartta on jo ruudulla.';
+        return 'Testikartta näkyy puoli minuuttia. Paikka on Helsingin Senaatintori, ei omasi.';
       default: return 'Tuntematon testi';
     }
     return 'Testi lähetetty. Katso overlayta.';

@@ -75,6 +75,7 @@ export class Demo {
       raid: { type: 'raid', viewers: 312 }, kicks: { type: 'kicks', amount: 500 },
     };
     if (name === 'kickpoll') return this.send({ type: 'kickpoll', at: now, title: 'Mitä syödään?', remaining: 60, duration: 60, show: 10, options: ['Pizza', 'Lohikeitto', 'Burgeri', 'Sushi'].map((n) => ({ name: n, votes: Math.floor(this.random() * 90) })) }, now);
+    if (name === 'map') { this.engine.test(name, now); return; }
     if (Object.hasOwn(events, name)) this.send({ name: this.name(), ...events[name] }, now);
   }
 }
