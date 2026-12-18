@@ -26,7 +26,13 @@ export default {
     const box = el('div', 'plate player', heart.node, walk.node, speed.node);
     show(box, false);
     root.append(box);
-    let beat = 0;
+    let beat = 0, live: number | null = null, slow: number | null = null;
+    const drive = () => {
+      const kmh = live ?? slow ?? 0;
+      setText(speed.value, number(kmh));
+      // Neliöjuuri tekee kävelynkin näkyväksi. Palkki on täynnä 120 km/h kohdalla.
+      speed.set(Math.sqrt(kmh / 120) * 100);
+    };
     return {
       state({ health, speedKmh, heading }) {
         // Nopeus on aina esillä, kun sijainti on käytössä. Piilossa se on 0,
@@ -52,12 +58,10 @@ export default {
           walk.set((health.steps % 10_000) / 100);
         }
         show(speed.node, located);
-        if (located) {
-          setText(speed.value, number(speedKmh ?? 0));
-          // Neliöjuuri tekee kävelynkin näkyväksi. Palkki on täynnä 120 km/h kohdalla.
-          speed.set(Math.sqrt((speedKmh ?? 0) / 120) * 100);
-        }
+        slow = speedKmh;
+        drive();
       },
+      live({ kmh }) { live = kmh; drive(); },
     };
   },
 } satisfies Widget;

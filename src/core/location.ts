@@ -36,10 +36,14 @@ export interface LocationSave {
   open?: boolean;
   /** Milloin striimaaja avasi kartan napista. Lähtöpaikkaa ei silloin piiloteta itsestään. */
   shownAt?: number;
+  /** Kartta avattiin ennen kuin puhelimen paikka oli tullut: suoja poistuu seuraavasta paikasta */
+  showNext?: number;
   /** Poistetut suojat ja näytetty lähtöpaikka. Livessä ne saavat näkyä, lopetusruudun reitissä eivät koskaan. */
   past?: { point: Point; radiusM: number; seed: [number, number]; at: number }[];
 }
 
+const TURN_MS = 3 * 60_000, SPEED_LIVE_MS = 45_000;
+const SAME_PLACE_M = 50;
 const MIN_MOVE_M = 6; // pienempi liike on GPS-kohinaa
 const MAX_JUMP_M = 500; // isompi hyppy katkaisee reittiviivan
 const MAX_POINTS = 2000;
@@ -72,6 +76,9 @@ export class LocationGate {
   private current: Point | null = null;
   /** Viivästetty paikka kaupunkia ja säätä varten, myös yksityisyysalueella. Ei koskaan overlayhin tai paneeliin. */
   private area: Point | null = null;
+  /** Milloin `area` saatiin, ja oliko kartta silloin piilossa */
+  private areaAt = 0;
+  private areaHidden = false;
   private heading = 0;
   private track: { point: Point; at: number }[] = [];
   private kmh = 0;
@@ -79,6 +86,8 @@ export class LocationGate {
   private save: LocationSave;
   /** Viivästämätön paikka. Vain piilotusta varten: ei tallenneta eikä näytetä missään. */
   private raw: { point: Point; at: number } | null = null;
+  /** Suunta puhelimen kompassista ja nopeus GPS:stä juuri nyt. Ei tallenneta. */
+  private now: { deg?: number; kmh?: number; at: number } | null = null;
   private demo: { from: number; step: number } | null = null;
   /** Lopetusruutu: reitti ei enää kasva, joten kotimatka ei näy. */
   frozen = false;
@@ -95,6 +104,7 @@ export class LocationGate {
   toJSON() { return this.save; }
 
   setHidden(hidden: boolean) {
+    this.save.showNext = undefined;
     this.save.hidden = hidden;
     // Piilotuksen aikaista liikettä ei näytetä jälkikäteenkään.
     for (const p of this.pending) p.area = true;
@@ -158,8 +168,13 @@ export class LocationGate {
     if (!here) return true;
     this.save.shownAt = now; this.save.hideNext = false;
     const p = this.raw?.point;
+    this.save.showNext = p ? undefined : now;
     if (!p) return true;
+    const places = this.save.safe?.length;
     this.drop((z) => inZone(z.point, z.radiusM, z.seed, p), now);
+    // Viiveen jo odottanut paikka näkyy heti. Piilossa tai suojassa ollut kelpaa vain, jos puhelin on yhä samassa kohdassa.
+    const secret = this.areaHidden || places !== this.save.safe?.length;
+    if (!this.current && this.area && now - this.raw!.at <= FRESH_MS && (!secret || distanceM(this.area, p) <= SAME_PLACE_M)) this.release(this.area, this.areaAt, now);
     return !this.isPrivate(p);
   }
 
@@ -171,7 +186,7 @@ export class LocationGate {
       return false;
     }
     if (!radiusM) return false;
-    if (!auto) this.save.shownAt = undefined;
+    if (!auto) this.save.shownAt = this.save.showNext = undefined;
     if (!this.raw || now - this.raw.at > FRESH_MS) { if (auto) this.save.hideNext = true; return false; }
     this.hideAt(this.raw.point, radiusM, now, auto);
     return true;
@@ -227,12 +242,24 @@ export class LocationGate {
     if (!this.enabled && this.save.heardAt === undefined) return null;
     return this.current && !this.save.hidden ? this.heading : 0;
   }
+  move({ deg, kmh }: { deg?: number; kmh?: number }, now: number) {
+    this.now = { deg: deg === undefined ? undefined : Math.round(deg) % 360, kmh: kmh === undefined ? undefined : kmh < 1 ? 0 : Math.round(kmh * (kmh < 10 ? 10 : 1)) / (kmh < 10 ? 10 : 1), at: now };
+  }
+  /**
+   * Kääntyminen ja nopeus reaaliajassa. Vain kun kartta näkyy eikä puhelin ole juuri nyt suojatussa paikassa:
+   * muuten viiveellinen kartta kertoisi etukäteen, milloin käännyt kotiin. null = käytä viivästettyä tietoa.
+   */
+  live(now: number): { deg: number | null; kmh: number | null } {
+    const none = { deg: null, kmh: null }, age = this.now ? now - this.now.at : Infinity;
+    if (!this.now || age > TURN_MS || this.demo || !this.enabled || this.save.hidden || this.frozen || !this.current) return none;
+    if (!this.raw || now - this.raw.at > FRESH_MS || this.isPrivate(this.raw.point)) return none;
+    return { deg: this.now.deg ?? null, kmh: age > SPEED_LIVE_MS ? null : this.now.kmh ?? null };
+  }
   /** Keräys loppui: paikka unohtuu heti. Jo näkynyt reitti jää, mutta lopetuspaikka ei näy lopetusruudussa. */
   forget(now: number) {
     if (this.raw) this.remember([{ point: this.raw.point, radiusM: END_RADIUS_M, seed: [this.random(), this.random()] }], now);
-    this.raw = this.area = this.demo = null;
+    this.raw = this.area = this.demo = this.now = null;
     this.pending = [];
-    this.save.heardAt = undefined;
     this.cut();
   }
   get heardAt() { return this.raw?.at ?? null; }
@@ -243,6 +270,7 @@ export class LocationGate {
     this.demo = { from: now, step: 0 };
     return true;
   }
+  get demoing() { return !!this.demo; }
   private demoMap() {
     const i = this.demo!.step, a = DEMO_WALK[Math.max(0, i - 1)]!, b = DEMO_WALK[Math.max(1, i)]!;
     return { point: DEMO_WALK[i]!, heading: Math.round(bearing(a, b)) };
@@ -252,6 +280,8 @@ export class LocationGate {
   push(lat: number, lon: number, now: number) {
     if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
     this.raw = { point: [lon, lat], at: now };
+    if (this.save.showNext !== undefined && now - this.save.showNext <= FRESH_MS) this.open(now, true);
+    this.save.showNext = undefined;
     // Ensimmäinen paikka tauon jälkeen on yleensä koti tai majoitus.
     const newStart = now - (this.save.heardAt ?? -Infinity) > NEW_START_MS && !this.isPrivate(this.raw.point);
     if (newStart || this.save.hideNext) this.hideHere(now, true);
@@ -271,11 +301,11 @@ export class LocationGate {
     if (this.save.safe?.some((z) => z.auto && now - z.at > SAFE_AUTO_TTL_MS)) this.save.safe = this.save.safe.filter((z) => !z.auto || now - z.at <= SAFE_AUTO_TTL_MS);
     if (this.save.past?.some((z) => now - z.at > SAFE_AUTO_TTL_MS)) this.save.past = this.save.past.filter((z) => now - z.at <= SAFE_AUTO_TTL_MS);
     const limit = now - this.cfg.delaySeconds * 1000;
-    while (this.pending[0] && this.pending[0].at <= limit) { const p = this.pending.shift()!; if (p.area) this.area = p.point; else this.release(p.point, p.at, now); }
+    while (this.pending[0] && this.pending[0].at <= limit) { const p = this.pending.shift()!; if (p.area) { this.area = p.point; this.areaAt = p.at; this.areaHidden = true; } else this.release(p.point, p.at, now); }
   }
 
   private release(raw: Point, at: number, now: number) {
-    this.area = raw;
+    this.area = raw; this.areaAt = at; this.areaHidden = false;
     if (!this.enabled || this.frozen || this.isPrivate(raw)) return this.cut();
     this.measure(raw, at);
     const f = 10 ** this.cfg.decimals;
@@ -294,7 +324,8 @@ export class LocationGate {
     this.save.route.at(-1)!.push(p);
     this.current = p;
     let total = this.save.route.reduce((n, s) => n + s.length, 0);
-    while (total-- > MAX_POINTS) {
+    // Poistetaan kerralla isompi pätkä: muuten koko reitti lähtisi overlayhin jokaisen uuden pisteen jälkeen.
+    if (total > MAX_POINTS) for (; total > MAX_POINTS - 200; total--) {
       this.save.route[0]!.shift();
       if (!this.save.route[0]!.length) this.save.route.shift();
     }
@@ -348,6 +379,13 @@ function power(b: Record<string, unknown>) {
   // Jos laturia ei tiedetä, sitä ei arvata.
   const charging = typeof b.charging === 'boolean' ? b.charging : b.bs === 1 ? false : b.bs === 2 || b.bs === 3 ? true : undefined;
   return { ...(battery === undefined ? {} : { battery }), ...(charging === undefined ? {} : { charging }) };
+}
+
+/** Puhelimen suunta asteina ja nopeus: { dir: 0–360, kmh } */
+export function parseMove(body: unknown) {
+  if (!body || typeof body !== 'object') return null;
+  const b = body as Record<string, unknown>, deg = num(b.dir, 0, 360), kmh = num(b.kmh, 0, MAX_KMH);
+  return deg === undefined && kmh === undefined ? null : { deg, kmh };
 }
 
 /** Akku, laturi ja yhteys samasta viestistä. Kelpaa myös ilman sijaintia tai epätarkan sijainnin kanssa. */

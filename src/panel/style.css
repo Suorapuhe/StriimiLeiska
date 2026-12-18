@@ -51,14 +51,14 @@ section button { margin: 0 8px 8px 0; }
 .tile { --mark: #5b6b7a; display: grid; background: var(--card); border-radius: 14px; padding: 10px 14px 12px; min-width: 0; }
 .tile span { display: flex; align-items: center; justify-content: space-between; color: var(--dim); font-size: 19px; }
 .tile span::after { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--mark); }
-.tile b { font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
-.tile b.long { font-size: 30px; line-height: 42px; }
+.tile b { font-size: clamp(28px, 9.2vw, 38px); font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.tile b.long { font-size: clamp(25px, 7.6vw, 30px); line-height: 42px; }
 .tile small { color: var(--dim); font-size: 18px; overflow: hidden; text-overflow: ellipsis; }
 .tile.good { --mark: var(--go); }
 .tile.warn { --mark: var(--sun); }
 .tile.bad { --mark: #fff; background: #7a1420; }
 .tile.bad span, .tile.bad small { color: #ffd9d9; }
-#todo ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 330px; overflow-y: auto; }
+#todo ol { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; max-height: 330px; overflow-y: auto; }
 #todo li { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 12px; padding: 6px 6px 6px 14px; }
 #todo li b { color: var(--sun); font-size: 26px; min-width: 24px; }
 #todo li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -77,7 +77,10 @@ section button { margin: 0 8px 8px 0; }
 .panel input::placeholder { color: #8b9aa8; }
 .panel section:not(.talk, .secret), #groups section { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
 #groups section p { grid-column: 1 / -1; margin: 0; }
-.panel section h2 { grid-column: 1 / -1; margin-bottom: 2px; }
+.panel section h2 { grid-column: 1 / -1; margin-bottom: 2px; white-space: normal; }
+/* Mikään yksittäinen osa ei saa levittää sivua niin, että se heiluu sivuttain. */
+.panel main { overflow-x: clip; }
+.panel header h1 { min-width: 0; }
 .panel section button { margin: 0; }
 .panel .talk h2 { margin-bottom: 10px; }
 .panel button.danger { background: var(--sun); color: #14110a; font-weight: 700; }

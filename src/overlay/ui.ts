@@ -1,4 +1,4 @@
-import type { Effect, MapState, PublicState } from '../core/types';
+import type { Effect, Live, MapState, PublicState } from '../core/types';
 
 export { play } from './sounds';
 
@@ -11,6 +11,8 @@ export interface Widget {
     /** Kutsutaan tilan muuttuessa ja kerran sekunnissa */
     state?(s: PublicState): void;
     map?(m: MapState, s: PublicState | null): void;
+    /** Puhelimen suunta ja nopeus heti, ilman kartan viivettä */
+    live?(l: Live): void;
     effect?(e: Effect): void;
   };
 }

@@ -4,7 +4,7 @@ import { el } from '../overlay/ui';
 import '../panel/style.css';
 import './style.css';
 
-interface Me { state: 'in'; name: string; keys: { overlay: string; control: string; sensor: string; bot: string }; config: Config; chat: boolean }
+interface Me { state: 'in'; name: string; keys: { overlay: string; sensor: string; bot: string }; config: Config; chat: boolean }
 type Reply = Me | { state: 'out' } | { state: 'setup'; missing: string[]; callback: string; webhook: string };
 
 const app = document.getElementById('app')!, message = document.getElementById('message')!;
@@ -27,6 +27,7 @@ const attempt = (f: () => Promise<void>) => () => { f().catch((e: Error) => say(
 const ERRORS: Record<string, string> = {
   kirjautuminen: 'Kirjautuminen keskeytyi. Yritä uudelleen.', kick: 'Kick ei vahvistanut kirjautumista. Tarkista Client ID, Client Secret ja Redirect URL.',
   chat: 'Kick ei antanut lupaa kirjoittaa chattiin. Lisää Kick-sovellukseesi oikeus chat:write ja yritä uudelleen.',
+  sovellus: 'Asenna uusin Android-sovellus. Avaa sitten tämä sivu puhelimen selaimessa, kirjaudu, kopioi kohta Android-sovellus ja paina sovelluksessa Vaihda osoite.',
   kanava: 'Tämä Kick-kanava ei ole sallittujen listalla (ALLOWED_CHANNELS).',
 };
 
@@ -164,12 +165,23 @@ function kickbot(url: string) {
   return secret('KickBot: Kickin pollit ja raidit', 'Tuo Kickin oman /poll-pollin ja raidit overlayhin. Lataa widget, tuo se KickBotiin, liitä tämä osoite sen asetukseen ja lisää widget OBS:ään. Ohje on ohjesivulla Botti ja klipit. Avaimella voi lähettää vain pollin ja raidin.', url, zip);
 }
 
+/** Osoite tehdään vasta painalluksesta: se kelpaa kerran ja 15 minuuttia, joten vanhasta kuvasta tai viestistä ei ole hyötyä. */
+function appLink() {
+  const shown = el('code'), title = 'Android-sovellus';
+  shown.hidden = true;
+  return el('section', 'secret', el('h3', '', title), el('p', '', 'Lähettää sijainnin, akun, askeleet ja sykkeen myös näyttö kiinni. Avaa tämä sivu puhelimessa, paina Kopioi ja sitten sovelluksessa Liitä osoite. Osoite kelpaa yhteen puhelimeen 15 minuutin ajan.'), shown,
+    el('div', 'line', button('Kopioi', attempt(async () => {
+      const { link } = await post<{ link: string }>('app');
+      try { await navigator.clipboard.writeText(link); say(`Kopioitu: ${title}. Liitä se sovellukseen 15 minuutin sisällä.`); } catch { shown.textContent = link; shown.hidden = false; say('Kopiointi ei onnistunut. Kopioi osoite käsin.'); }
+    }))));
+}
+
 /** Lupa on vapaaehtoinen: ilman sitä tallessa ei ole mitään avainta Kick-tiliin. */
 function chatPermit(me: Me) {
   const box = el('section', 'secret', el('h3', '', 'Kirjoita chattiin'));
   if (me.chat) box.append(el('p', '', 'Päällä. Voit kirjoittaa Kickin chattiin striimaajan näkymästä omalla nimelläsi.'),
     el('div', 'line', button('Poista lupa', attempt(async () => { signedIn(await post<Me>('nochat')); say('Lupa poistettu.'); }), 'quiet')));
-  else box.append(el('p', '', 'Tällä kirjoitat Kickin chattiin striimaajan näkymästä puhelimella ja tietokoneella. Laita ensin Kick-sovelluksesi oikeuksiin rasti kohtaan chat:write ja tallenna. Lupa säilyy vain omassa Cloudflaressasi. Striimaajan näkymän osoitteella voi sen jälkeen kirjoittaa nimelläsi, joten älä anna sitä muille.'),
+  else box.append(el('p', '', 'Tällä kirjoitat Kickin chattiin striimaajan näkymästä puhelimella ja tietokoneella. Laita ensin Kick-sovelluksesi oikeuksiin rasti kohtaan chat:write ja tallenna. Lupa säilyy vain omassa Cloudflaressasi. Vain sinä voit kirjoittaa, koska näkymä vaatii Kick-kirjautumisesi.'),
     el('div', 'line', button('Salli kirjoittaminen', () => { location.href = '/auth/login?chat=1'; })));
   return box;
 }
@@ -181,10 +193,10 @@ function signedIn(me: Me) {
   result.setAttribute('role', 'status');
   app.replaceChildren(
     el('p', 'warning', 'Älä näytä tätä sivua striimissä. Osoitteissa on avaimet.'),
-    el('div', 'line', button('Avaa striimaajan näkymä', () => { window.open(at('/panel', me.keys.control), '_blank', 'noopener'); })),
+    el('div', 'line', button('Avaa striimaajan näkymä', () => { window.open('/panel', '_blank', 'noopener'); })),
     chatPermit(me),
     obsOverlay(at('/overlay', me.keys.overlay)),
-    secret('Android-sovellus', 'Lähettää sijainnin, akun, askeleet ja sykkeen myös näyttö kiinni. Avaa tämä sivu puhelimessa, paina Kopioi ja sitten sovelluksessa Liitä osoite.', at('/app', me.keys.sensor, `&control=${me.keys.control}`)),
+    appLink(),
     secret('Overlay puhelimeen', 'Sisältää myös GPS:n. Toimii, jos sovellus antaa selainlähteelle sijaintiluvan. Älä käytä tätä tietokoneella: kartta näyttäisi tietokoneen paikan.', at('/overlay', me.keys.overlay, `&gps=${me.keys.sensor}`)),
     secret('Puhelimen sijaintisivu', 'Avaa puhelimen selaimessa, jos striimaat toisella laitteella.', at('/phone', me.keys.sensor)),
     secret('OwnTracks-salasana', `Toimii taustalla. Tila HTTP, osoite ${location.origin}/api/location, käyttäjätunnus kick.`, me.keys.sensor),

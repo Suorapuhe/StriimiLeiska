@@ -10,13 +10,17 @@ import { Surroundings } from '../services/surroundings';
 import { channelAllowed, kickFor, outbound, type Env } from './env';
 
 interface Owner { id: number; name: string }
-/** `bot` ei ole yhteyden rooli: sillä voi vain lähettää pollin tai raidin. */
-type KeyName = ClientRole | 'bot';
+/**
+ * `bot` ei ole yhteyden rooli: sillä voi vain lähettää pollin tai raidin.
+ * Ohjaukseen ei ole avainta lainkaan: striimaajan näkymä vaatii kanavan omistajan Kick-kirjautumisen.
+ */
+type KeyName = Exclude<ClientRole, 'control'> | 'bot';
 type Keys = Record<KeyName, string>;
-interface Session { hash: string; until: number }
+/** `app` = Android-sovellus, jonka kirjautunut omistaja on liittänyt */
+interface Session { hash: string; until: number; app?: boolean }
 
-const TICK_MS = 500, VIEWERS_MS = 60_000, SAVE_MS = 15_000, SESSION_MS = 30 * 24 * 3600_000, RESUBSCRIBE_MS = 12 * 3600_000;
-const newKeys = (): Keys => ({ overlay: newKey(), control: newKey(), sensor: newKey(), bot: newKey() });
+const TICK_MS = 500, VIEWERS_MS = 60_000, SAVE_MS = 15_000, SESSION_MS = 30 * 24 * 3600_000, APP_MS = 365 * 24 * 3600_000, LINK_MS = 15 * 60_000, RESUBSCRIBE_MS = 12 * 3600_000;
+const newKeys = (): Keys => ({ overlay: newKey(), sensor: newKey(), bot: newKey() });
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
 
 /** Yksi kanava: moottori, avaimet, asetukset ja yhteydet. Kanavat eivät näe toistensa tietoja. */
@@ -41,7 +45,7 @@ export class Channel extends DurableObject<Env> {
     super(ctx, env);
     this.room = new Room({
       engine: () => this.engine, kick: () => this.kick,
-      role: (key) => (this.keys && (['sensor', 'control', 'overlay'] as const).find((r) => keyMatches(key, `${this.owner!.id}.${this.keys![r]}`))) || null,
+      role: (key) => (this.keys && (['sensor', 'overlay'] as const).find((r) => keyMatches(key, `${this.owner!.id}.${this.keys![r]}`))) || null,
       say: () => (this.chat ? (text) => this.say(text) : null),
     });
     this.around = new Surroundings(outbound(env), (e) => this.engine.handle({ id: crypto.randomUUID(), source: 'panel', ...e }, Date.now()), env.USER_AGENT || 'StriimiLeiska/0.1');
@@ -95,8 +99,38 @@ export class Channel extends DurableObject<Env> {
     this.keys ??= newKeys();
     if (chat) { this.chat = chat; await this.ctx.storage.put('chat', chat); }
     const token = newKey(), now = Date.now();
-    const sessions = ((await this.ctx.storage.get<Session[]>('sessions')) ?? []).filter((s) => s.until > now).slice(-9);
-    await this.ctx.storage.put({ owner, keys: this.keys, sessions: [...sessions, { hash: await sha(token), until: now + SESSION_MS }] });
+    await this.ctx.storage.put({ owner, keys: this.keys });
+    await this.addSession({ hash: await sha(token), until: now + SESSION_MS }, now);
+    return token;
+  }
+  /** Selaimen kirjautumiset eivät saa työntää ulos liitettyä puhelinta. */
+  private async addSession(fresh: Session, now: number) {
+    const all = ((await this.ctx.storage.get<Session[]>('sessions')) ?? []).filter((s) => s.until > now);
+    await this.ctx.storage.put('sessions', [...all.filter((s) => !s.app).slice(fresh.app ? -10 : -9), ...all.filter((s) => s.app).slice(fresh.app ? -4 : -5), fresh]);
+  }
+  /** Kirjautuminen jatkuu itsestään niin kauan kuin näkymää käytetään. */
+  async renew(token: string): Promise<boolean> {
+    if (!(await this.signedIn(token))) return false;
+    const hash = await sha(token), now = Date.now();
+    const sessions = ((await this.ctx.storage.get<Session[]>('sessions')) ?? []).map((s) => (s.hash === hash ? { ...s, until: now + (s.app ? APP_MS : SESSION_MS) } : s));
+    await this.ctx.storage.put('sessions', sessions);
+    return true;
+  }
+
+  /* ---- Android-sovelluksen liittäminen: vain kirjautunut omistaja saa koodin, ja se kelpaa kerran ---- */
+  async appLink(token: string): Promise<string | null> {
+    if (!(await this.signedIn(token))) return null;
+    const code = newKey();
+    await this.ctx.storage.put('link', { hash: await sha(code), until: Date.now() + LINK_MS });
+    return `/app#key=${this.owner!.id}.${this.keys!.sensor}&control=${this.owner!.id}.${code}`;
+  }
+  async redeem(code: string): Promise<string | null> {
+    if (!this.active) return null;
+    const hash = await sha(code), now = Date.now(), link = await this.ctx.storage.get<Session>('link');
+    if (!link || link.until < now || link.hash !== hash) return null;
+    await this.ctx.storage.delete('link');
+    const token = newKey();
+    await this.addSession({ hash: await sha(token), until: now + APP_MS, app: true }, now);
     return token;
   }
   private async signedIn(token: string) {
@@ -107,13 +141,15 @@ export class Channel extends DurableObject<Env> {
   private view() {
     const { id, name } = this.owner!;
     const key = (r: KeyName) => `${id}.${this.keys![r]}`;
-    return { name, keys: { overlay: key('overlay'), control: key('control'), sensor: key('sensor'), bot: key('bot') }, config: parseConfig(this.raw), chat: !!this.chat };
+    return { name, keys: { overlay: key('overlay'), sensor: key('sensor'), bot: key('bot') }, config: parseConfig(this.raw), chat: !!this.chat };
   }
   async info(token: string) { return (await this.signedIn(token)) ? this.view() : null; }
   async logout(token: string) {
     const hash = await sha(token);
     const sessions = (await this.ctx.storage.get<Session[]>('sessions')) ?? [];
     await this.ctx.storage.put('sessions', sessions.filter((s) => s.hash !== hash));
+    // Avoimet näkymät yhdistävät uudelleen, ja uloskirjautunut jää ulos.
+    this.room.kick('control', 4000);
   }
   /** Uudet avaimet ja kaikki muut kirjautumiset ulos. Vanhat osoitteet lakkaavat toimimasta heti. */
   async rotate(token: string) {
@@ -121,6 +157,7 @@ export class Channel extends DurableObject<Env> {
     this.keys = newKeys();
     const hash = await sha(token);
     const sessions = ((await this.ctx.storage.get<Session[]>('sessions')) ?? []).filter((s) => s.hash === hash);
+    await this.ctx.storage.delete('link');
     await this.ctx.storage.put({ keys: this.keys, sessions });
     this.room.kick();
     return this.view();
@@ -227,14 +264,17 @@ export class Channel extends DurableObject<Env> {
     return error ? { status: 400, text: error } : { status: 200, text: 'ok' };
   }
 
-  override async fetch(): Promise<Response> {
+  /** Worker on poistanut asiakkaan oman otsakkeen, joten `x-session` tulee aina kirjautumisevästeestä. */
+  override async fetch(request: Request): Promise<Response> {
     if (!this.active) return new Response('Kielletty', { status: 403 });
+    const token = request.headers.get('x-session'), owner = token !== null;
+    if (owner && !(await this.signedIn(token))) return new Response('Kirjaudu uudelleen', { status: 403 });
     const { 0: client, 1: server } = new WebSocketPair();
     server.accept();
     const c = this.room.join({
       send: (t) => { try { server.send(t); } catch { c.closed(); } },
       close: (code, reason) => { try { server.close(code, reason); } catch { /* jo kiinni */ } },
-    });
+    }, undefined, owner);
     server.addEventListener('message', (e) => c.message(typeof e.data === 'string' ? e.data : ''));
     server.addEventListener('close', () => { c.closed(); try { server.close(); } catch { /* jo kiinni */ } });
     server.addEventListener('error', () => c.closed());

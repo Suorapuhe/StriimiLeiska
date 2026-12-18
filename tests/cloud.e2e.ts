@@ -72,8 +72,8 @@ function webhook(type: string, body: object, o: { key?: typeof privateKey; id?: 
     'Kick-Event-Signature': sign('sha256', Buffer.from(`${id}.${at}.${text}`), o.key ?? privateKey).toString('base64'),
   } }).then((r) => r.status);
 }
-function socket(key: string, origin = BASE, channel = key.split('.')[0]) {
-  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws/${channel}`, { origin });
+function socket(key: string, origin = BASE, channel = key.split('.')[0], headers: Record<string, string> = {}) {
+  const ws = new WebSocket(`ws://127.0.0.1:${PORT}/ws${channel && `/${channel}`}`, { origin, headers });
   const messages: any[] = [];
   const closed = new Promise<number>((r) => { ws.on('close', r); ws.on('unexpected-response', (_q, res) => { ws.terminate(); r(res.statusCode!); }); });
   ws.on('error', () => {});
@@ -83,6 +83,8 @@ function socket(key: string, origin = BASE, channel = key.split('.')[0]) {
   const until = async (ok: () => unknown) => { for (let i = 0; i < 80; i++) { if (ok()) return; await new Promise((r) => setTimeout(r, 100)); } assert.fail(`ei tapahtunut: ${ok}`); };
   return { ws, messages, closed, state, until, send: (m: object) => ws.send(JSON.stringify(m)) };
 }
+/** Striimaajan näkymä: pelkkä kirjautumiseväste, ei avainta. */
+const panel = (cookie: string, origin = BASE) => socket('', origin, '', { cookie });
 const B = { broadcaster: { user_id: 101, username: 'Pomo' } };
 const who = (user_id: number, username: string, badges: object[] = []) => ({ user_id, username, identity: { badges } });
 
@@ -105,7 +107,7 @@ test('kirjautuminen: vain sallittu kanava, ja state-tarkistus', async () => {
 
 test('sivut saavat turvaotsakkeet, eikä salaisuutta ole missään tiedostossa', async () => {
   for (const p of ['/', '/overlay', '/panel', '/phone', '/pulse']) {
-    const r = await get(p);
+    const r = await get(p, pomoCookie);
     assert.equal(r.status, 200, p);
     assert.match(r.headers.get('content-security-policy')!, /default-src 'none'/);
     assert.equal(r.headers.get('x-content-type-options'), 'nosniff');
@@ -156,7 +158,7 @@ test('webhookista ruudulle: väärennös ja toisto eivät mene läpi', async () 
 });
 
 test('live katkeaa: kello seis, jatkuu itse, ja asetusten tallennus ei hävitä mitään', async () => {
-  const o = socket(pomo.keys.overlay), c = socket(pomo.keys.control);
+  const o = socket(pomo.keys.overlay), c = panel(pomoCookie);
   await o.until(() => o.state()); await c.until(() => c.state());
   const live = (is_live: boolean) => webhook('livestream.status.updated', { ...B, is_live, title: 'x', started_at: new Date().toISOString(), ended_at: null });
   await live(true);
@@ -186,7 +188,7 @@ test('live katkeaa: kello seis, jatkuu itse, ja asetusten tallennus ei hävitä 
 test('puhelin: OwnTracks-salasana, yksityisyysalue, paikka ja sää', async () => {
   const basic = { authorization: `Basic ${btoa(`kick:${pomo.keys.sensor}`)}` };
   const at = (lat: number, lon: number) => ({ _type: 'location', lat, lon, batt: 77, bs: 1, tst: Math.floor(Date.now() / 1000) });
-  for (const key of [pomo.keys.overlay, pomo.keys.control, '101.x', '']) assert.equal((await post('/api/location', at(61.5, 23.8), { authorization: `Bearer ${key}` })).status, 401);
+  for (const key of [pomo.keys.overlay, '101.x', '']) assert.equal((await post('/api/location', at(61.5, 23.8), { authorization: `Bearer ${key}` })).status, 401);
   const o = socket(pomo.keys.overlay);
   await o.until(() => o.state());
   assert.equal((await post('/api/location', at(60.2, 24.9), basic)).status, 200);
@@ -213,7 +215,7 @@ test('WebSocket: vieras sivu, väärä avain ja toisen kanavan avain eivät pä�
   assert.equal(await socket(pomo.keys.overlay, 'https://evil.example').closed, 403);
   assert.equal(await socket(`101.${'x'.repeat(43)}`).closed, 4001);
   const kaveri = await me((await login('kaveri')).cookie);
-  assert.equal(await socket(kaveri.keys.control, BASE, '101').closed, 4001);
+  for (const key of [kaveri.keys.overlay, kaveri.keys.sensor]) assert.equal(await socket(key, BASE, '101').closed, 4001);
   assert.equal(await socket('303.x').closed, 403, 'kirjautumaton kanava');
   const k = socket(kaveri.keys.overlay);
   await k.until(() => k.state());
@@ -228,7 +230,7 @@ test('WebSocket: vieras sivu, väärä avain ja toisen kanavan avain eivät pä�
 });
 
 test('mikin mykistys: OBS:n vastaus overlaylta striimaajalle, muilla ei oikeutta', async () => {
-  const c = socket(pomo.keys.control), o = socket(pomo.keys.overlay), s = socket(pomo.keys.sensor);
+  const c = panel(pomoCookie), o = socket(pomo.keys.overlay), s = socket(pomo.keys.sensor);
   const mic = () => c.messages.filter((m) => m.type === 'dash').at(-1)?.dash.mic;
   await c.until(() => mic()); await o.until(() => o.state()); await s.until(() => s.messages.length);
   assert.equal(mic().link, 'none');
@@ -243,15 +245,15 @@ test('mikin mykistys: OBS:n vastaus overlaylta striimaajalle, muilla ei oikeutta
   c.send({ type: 'command', text: '!fix' }); await o.until(() => fixes() === 1);
   o.ws.close(); await c.until(() => mic().link === 'none');
   c.send({ type: 'command', text: '!unmute' }); c.ws.close(); s.ws.close();
-  for (const [p, want] of [['/overlay', true], ['/', false], ['/panel', false]] as const) assert.equal((await get(p)).headers.get('content-security-policy')!.includes('4455'), want, p);
+  for (const [p, want] of [['/overlay', true], ['/', false], ['/panel', false]] as const) assert.equal((await get(p, pomoCookie)).headers.get('content-security-policy')!.includes('4455'), want, p);
 });
 
 test('KickBot-silta: vain oma avain kelpaa, ja sillä saa vain pollin ja raidin', async () => {
-  const c = socket(pomo.keys.control), o = socket(pomo.keys.overlay);
+  const c = panel(pomoCookie), o = socket(pomo.keys.overlay);
   await c.until(() => c.state()); await o.until(() => o.state());
   const bot = (body: object, key = pomo.keys.bot) => fetch(`${BASE}/api/kickbot`, { method: 'POST', body: JSON.stringify(body), headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json', origin: 'null' } });
   const poll = { type: 'poll', id: 'p1', at: Date.now(), title: 'Minne?', remaining: 60, duration: 60, show: 10, options: [{ label: 'Tori', votes: 3 }, { label: 'Satama', votes: 1 }] };
-  for (const key of [pomo.keys.overlay, pomo.keys.control, pomo.keys.sensor, `101.${'x'.repeat(43)}`, `202.${pomo.keys.bot.split('.')[1]}`, 'x', '']) assert.equal((await bot(poll, key)).status, 401, 'väärä avain');
+  for (const key of [pomo.keys.overlay, pomo.keys.sensor, `101.${'x'.repeat(43)}`, `202.${pomo.keys.bot.split('.')[1]}`, 'x', '']) assert.equal((await bot(poll, key)).status, 401, 'väärä avain');
   assert.equal((await bot({ type: 'command', id: 'x', at: Date.now(), text: '!stop' })).status, 400);
   assert.equal((await bot({ ...poll, title: 'x'.repeat(11_000) })).status, 413);
   assert.notEqual(o.state().slot?.kick, true);
@@ -278,7 +280,7 @@ test('avainten vaihto katkaisee vanhat yhteydet heti', async () => {
   const xp = o.state().xp.total;
   const fresh: any = await (await post('/api/me/rotate', {}, { cookie: pomoCookie, origin: BASE })).json();
   assert.equal(await o.closed, 4001); assert.equal(await s.closed, 4001);
-  assert.equal(await socket(pomo.keys.control).closed, 4001);
+  assert.equal(await panel(other).closed, 403);
   assert.equal((await post('/api/kickbot', { type: 'hello', id: 'h', at: Date.now() }, { authorization: `Bearer ${pomo.keys.bot}` })).status, 401);
   assert.equal((await me(other)).state, 'out', 'muut laitteet kirjautuivat ulos');
   const again = socket(fresh.keys.overlay);
@@ -290,10 +292,10 @@ test('avainten vaihto katkaisee vanhat yhteydet heti', async () => {
 });
 
 test('chattiin kirjoitetaan vain striimaajan omalla luvalla, eikä avain näy missään', async () => {
-  const before = await me((await login('kaveri')).cookie);
+  const cookie = (await login('kaveri')).cookie, before = await me(cookie);
   assert.equal(before.chat, false);
   const revoked = () => seen.filter((s) => s.url.endsWith('/oauth/revoke')).length;
-  const p = socket(before.keys.control), o = socket(before.keys.overlay);
+  const p = panel(cookie), o = socket(before.keys.overlay);
   const reply = () => p.messages.filter((m) => m.type === 'reply').at(-1)?.text ?? '';
   const chats = () => seen.filter((s) => s.url.endsWith('/public/v1/chat')).map((s) => JSON.parse(s.body));
   await p.until(() => p.messages.some((m) => m.type === 'dash'));
@@ -327,8 +329,8 @@ test('chattiin kirjoitetaan vain striimaajan omalla luvalla, eikä avain näy mi
 });
 
 test('keräyksen voi lopettaa näkymästä, ja puhelin saa siitä tiedon', async () => {
-  const k = (await me((await login('kaveri')).cookie)).keys, auth = { authorization: `Bearer ${k.sensor}` };
-  const p = socket(k.control), o = socket(k.overlay), dash = () => p.messages.filter((m) => m.type === 'dash').at(-1)?.dash;
+  const cookie = (await login('kaveri')).cookie, k = (await me(cookie)).keys, auth = { authorization: `Bearer ${k.sensor}` };
+  const p = panel(cookie), o = socket(k.overlay), dash = () => p.messages.filter((m) => m.type === 'dash').at(-1)?.dash;
   const phone = async (body: object) => (await post('/api/location', body, auth)).headers.get('x-striimileiska');
   await p.until(() => dash());
   assert.equal(await phone({ battery: 70 }), null); await o.until(() => o.state()?.info.battery);
@@ -340,4 +342,85 @@ test('keräyksen voi lopettaa näkymästä, ja puhelin saa siitä tiedon', async
   assert.equal(await phone({ battery: 72, start: true }), null, 'Aloita-nappi jatkaa');
   await o.until(() => o.state().info.battery?.percent === 72);
   p.ws.close(); o.ws.close();
+});
+
+test('striimaajan näkymä: vain kanavan omistajan kirjautuminen kelpaa', async () => {
+  const mine = await login('pomo'), friend = await login('kaveri'), keys = (await me(mine.cookie)).keys;
+  assert.ok(!('control' in keys), 'ohjausavainta ei ole');
+  // Kirjautumaton ohjataan Kickiin, myös jos hänellä on avaimia tai väärennetty eväste.
+  for (const path of ['/panel', '/panel.html', `/panel?key=${keys.overlay}`]) for (const cookie of ['', `__Host-leiska=101.${'x'.repeat(43)}`, `__Host-leiska=${keys.sensor}`]) {
+    const r = await get(path, cookie);
+    assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/auth/login?to=panel');
+  }
+  assert.equal((await login('vieras', '?to=panel')).location, '/?virhe=kanava', 'satunnainen Kick-tili ei pääse');
+  const ok = await login('pomo', '?to=panel');
+  assert.equal(ok.location, '/panel'); assert.equal((await get('/panel', ok.cookie)).status, 200);
+
+  // Yhteys ilman kirjautumista, vieraalta sivulta tai itse keksityllä otsakkeella.
+  assert.equal(await panel('').closed, 403);
+  assert.equal(await panel(mine.cookie, 'https://evil.example').closed, 403);
+  assert.equal(await panel(mine.cookie.replace('101.', '202.')).closed, 403);
+  assert.equal(await socket('x', BASE, '101', { 'x-session': mine.cookie.split('.')[1]! }).closed, 4001, 'otsake ei mene läpi');
+  // Toinen sallittu kanava ohjaa vain omaansa.
+  const a = panel(mine.cookie), b = panel(friend.cookie);
+  await a.until(() => a.state()); await b.until(() => b.state());
+  b.send({ type: 'command', text: '!addgoal kaverin oma' }); await b.until(() => b.state() && b.messages.some((m) => m.type === 'dash' && m.dash.missions.some((x: any) => x.text === 'kaverin oma')));
+  assert.ok(!a.messages.some((m) => JSON.stringify(m).includes('kaverin oma')));
+  b.ws.close();
+  // Uloskirjautuminen sulkee avoimen näkymän, eikä vanha eväste enää kelpaa.
+  await post('/api/me/logout', {}, { cookie: mine.cookie, origin: BASE });
+  assert.equal(await a.closed, 4000); assert.equal(await panel(mine.cookie).closed, 403);
+});
+
+test('Android-sovellus liitetään vain kirjautuneena, ja osoite kelpaa kerran', async () => {
+  const { cookie } = await login('pomo');
+  assert.equal((await post('/api/me/app', {}, { origin: BASE })).status, 401);
+  assert.equal((await post('/api/me/app', {}, { cookie, origin: 'https://evil.example' })).status, 403);
+  const link = async () => ((await (await post('/api/me/app', {}, { cookie, origin: BASE })).json()) as { link: string }).link;
+  const code = (l: string) => /^http:[^#]+\/app#key=101\.[\w-]{43}&control=(101\.[\w-]{43})$/.exec(l)![1]!;
+  const redeem = (key: string) => post('/api/app/link', {}, { authorization: `Bearer ${key}` });
+  const old = code(await link()), fresh = code(await link());
+  for (const bad of ['', `101.${'x'.repeat(43)}`, old, fresh.replace('101.', '202.')]) assert.equal((await redeem(bad)).status, 401);
+  const r = await redeem(fresh);
+  const app = `__Host-leiska=${((await r.json()) as { session: string }).session}`;
+  assert.equal((await redeem(fresh)).status, 401, 'toinen puhelin ei saa samalla osoitteella mitään');
+  assert.equal(await panel(`__Host-leiska=${fresh}`).closed, 403, 'koodi ei ole kirjautuminen');
+  assert.equal((await get('/panel', app)).status, 200);
+  for (let i = 0; i < 12; i++) await login('pomo');
+  const p = panel(app); await p.until(() => p.state());
+  // Avainten vaihto irrottaa myös puhelimen.
+  const last = (await login('pomo')).cookie;
+  await post('/api/me/rotate', {}, { cookie: last, origin: BASE });
+  assert.equal(await p.closed, 4001); assert.equal(await panel(app).closed, 403);
+});
+
+test('kääntyminen menee overlayhin heti, ja piilotus nollaa sen', async () => {
+  const { cookie } = await login('kaveri'), k = (await me(cookie)).keys, auth = { authorization: `Bearer ${k.sensor}` };
+  await post('/api/me/config', { map: { delaySeconds: 0, startZoneM: 0 } }, { cookie, origin: BASE });
+  const o = socket(k.overlay), p = panel(cookie), turns = () => o.messages.filter((m) => m.type === 'live').map((m) => m.live.deg);
+  await o.until(() => o.state()); await p.until(() => p.state());
+  const at = { lat: 61.5, lon: 23.8 };
+  await post('/api/location', { ...at, dir: 10 }, auth); p.send({ type: 'showmap' });
+  await post('/api/location', { ...at, dir: 20 }, auth); await o.until(() => turns().at(-1) === 20);
+  const sent = Date.now(); await post('/api/location', { dir: 200, kmh: 6 }, auth); await o.until(() => turns().at(-1) === 200);
+  assert.ok(Date.now() - sent < 400);
+  assert.equal(o.messages.filter((m) => m.type === 'live').at(-1)!.live.kmh, 6);
+  assert.ok(!p.messages.some((m) => m.type === 'live'));
+  p.send({ type: 'command', text: '!map hide' }); await o.until(() => turns().at(-1) === null && o.state().heading === 0);
+  o.send({ type: 'ping' }); await o.until(() => o.messages.some((m) => m.type === 'pong'));
+  o.ws.close(); p.ws.close();
+});
+
+test('sovelluksen Lopeta tyhjentää ruudun heti, eikä vanha lopetus pysäytä uutta aloitusta', async () => {
+  const { cookie } = await login('kaveri'), k = (await me(cookie)).keys, auth = { authorization: `Bearer ${k.sensor}` };
+  const o = socket(k.overlay), phone = (body: object) => post('/api/location', body, auth);
+  await o.until(() => o.state());
+  await phone({ battery: 60, run: 1000, start: true }); await post('/api/health', { heartRate: 99 }, auth);
+  await o.until(() => o.state().info.battery?.percent === 60 && o.state().health.heartRate === 99);
+  await phone({ stop: true, run: 1000 }); await o.until(() => o.state().info.battery === null && o.state().health.heartRate === null);
+  await post('/api/health', { heartRate: 101 }, auth); await phone({ battery: 61, run: 1000 });
+  await new Promise((r) => setTimeout(r, 700)); assert.equal(o.state().health.heartRate, null); assert.equal(o.state().info.battery, null);
+  await phone({ battery: 62, run: 2000, start: true }); await phone({ stop: true, run: 1000 });
+  await o.until(() => o.state().info.battery?.percent === 62); await new Promise((r) => setTimeout(r, 700)); assert.equal(o.state().info.battery.percent, 62);
+  o.ws.close();
 });

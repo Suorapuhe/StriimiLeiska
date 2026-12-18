@@ -7,8 +7,8 @@ const PX = 8; // pikseliä astetta kohti
 const FROM = -300, TO = 660;
 const mod = (n: number) => ((n % 360) + 360) % 360;
 
-// Räiskintäpeleistä tuttu kompassinauha. Suunta tulee samasta viivästetystä sijainnista kuin kartta
-// ja on 0 astetta, kun kartta on piilossa.
+// Räiskintäpeleistä tuttu kompassinauha. Suunta tulee puhelimen kompassista reaaliajassa tai, jos sitä ei ole,
+// samasta viivästetystä sijainnista kuin kartta. Se on 0 astetta, kun kartta on piilossa.
 export default {
   mount(root) {
     const tape = el('div', 'tape'), degrees = el('span', 'num degrees');
@@ -24,8 +24,9 @@ export default {
     let at = 0;
     let shown: number | null = null;
     const move = (d: number) => { tape.style.transform = `translateX(${-(d - FROM) * PX}px)`; };
-    return {
-      state({ heading }) {
+    let live: number | null = null, base: number | null = null;
+    const draw = () => {
+        const heading = base === null ? null : live ?? base;
         show(box, heading !== null);
         if (heading === null || heading === shown) return;
         shown = heading;
@@ -38,7 +39,10 @@ export default {
         at += mod(target - at + 180) - 180;
         move(at);
         setText(degrees, `${Math.round(target) % 360}°`);
-      },
+    };
+    return {
+      state({ heading }) { base = heading; draw(); },
+      live({ deg }) { live = deg; draw(); },
     };
   },
 } satisfies Widget;

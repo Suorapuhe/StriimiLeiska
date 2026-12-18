@@ -69,6 +69,8 @@ const send = connect(params.get('key') ?? '', (m) => {
     render();
     stage.classList.remove('waiting');
   } else if (m.type === 'map') { map = m.map; renderMap(); }
+  else if (m.type === 'step') { map.route.at(-1)?.push(...m.step.add); map = { ...map, position: m.step.position }; renderMap(); }
+  else if (m.type === 'live') { for (const w of widgets) w.api.live?.(m.live); }
   else if (m.type === 'effect') {
     if (m.effect.type === 'stream') obsStream(m.effect.on);
     if (m.effect.type === 'fix') obs?.fix();

@@ -1,14 +1,28 @@
 import type { Engine } from '../core/engine';
 import { parseHealth } from '../core/health';
-import { parsePhone, parseStatus } from '../core/location';
+import { parsePhone, parseStatus, parseMove } from '../core/location';
 import { clean } from '../core/text';
 import { parseKickbot } from '../kick/kickbot';
-import type { Dashboard, Effect } from '../core/types';
+import type { Dashboard, Effect, MapState } from '../core/types';
 import type { MicReport } from './obs';
 
 export type ClientRole = 'overlay' | 'control' | 'sensor';
 export interface Socket { send(text: string): void; close(code: number, reason: string): void }
-interface Client { socket: Socket; role: ClientRole; state: string; map: string; dash: string; mic: MicReport | null; mapBroken?: boolean }
+interface Client { socket: Socket; role: ClientRole; state: string; map: MapJson | null; dash: string; mic: MicReport | null; mapBroken?: boolean; live: string }
+
+/** Kartta osina, jotta pitkällä striimillä ei lähetetä koko kuljettua reittiä joka kerta uudelleen. */
+interface MapJson { position: string; route: string; pins: string }
+const mapJson = (m: MapState): MapJson => ({ position: JSON.stringify(m.position), route: JSON.stringify(m.route), pins: JSON.stringify(m.pins) });
+function mapMessage(old: MapJson | null, m: MapJson) {
+  if (old?.position === m.position && old.route === m.route && old.pins === m.pins) return null;
+  const full = `{"type":"map","map":{"position":${m.position},"route":${m.route},"pins":${m.pins}}}`;
+  if (!old || old.pins !== m.pins || m.position === 'null') return full;
+  if (old.route === m.route) return `{"type":"step","step":{"position":${m.position},"add":[]}}`;
+  // Viimeinen viiva jatkui: alku on sama ja perässä on vain pisteitä.
+  const head = old.route.slice(0, -2), added = m.route.slice(head.length, -2);
+  if (!m.route.startsWith(head) || !added.startsWith(',[') || added.includes(']]')) return full;
+  return `{"type":"step","step":{"position":${m.position},"add":[${added.slice(1)}]}}`;
+}
 
 const AUTH_TIMEOUT_MS = 5000;
 const MESSAGES_PER_SECOND = 20;
@@ -33,6 +47,7 @@ export class Room {
   private clients = new Set<Client>();
   private botAt: number | null = null;
   private appAt = 0;
+  private run = 0;
   constructor(private o: RoomOptions) {}
 
   private input(e: object, now: number) {
@@ -46,12 +61,28 @@ export class Room {
   phone(body: unknown, now: number, page = false) {
     if (page && now - this.appAt < APP_FIRST_MS) return;
     // Sovelluksen Aloita-nappi aloittaa myös keräyksen, jonka striimaaja lopetti näkymästä.
-    if (!page && (body as { start?: unknown } | null)?.start === true) this.o.engine().collect(true, now);
+    // Lopeta-nappi lopettaa sen heti. `run` kertoo, mistä käynnistyksestä viesti on: myöhässä tullut lopetus ei pysäytä uutta.
+    const { start, stop, run } = (body && typeof body === 'object' ? body : {}) as { start?: unknown; stop?: unknown; run?: unknown };
+    if (!page && typeof run === 'number' && Number.isFinite(run)) {
+      if (stop === true) {
+        if (this.run && run !== this.run) return;
+        this.o.engine().collect(false, now);
+        return this.broadcast(now);
+      }
+      this.run = run;
+      this.o.engine().heardApp(now);
+    }
+    if (!page && start === true) this.o.engine().collect(true, now);
     const s = parseStatus(body, now);
     if (s && !page) this.appAt = now;
     if (s) this.input({ type: 'phone', ...s }, now);
     const p = parsePhone(body, now);
     if (p) this.input({ type: 'location', ...p }, now);
+    const move = parseMove(body), engine = this.o.engine();
+    if (!move || !engine.collecting) return;
+    engine.location.move(move, now);
+    // Suunta ja nopeus lähtevät heti omana pienenä viestinä, ei seuraavan päivityksen mukana.
+    for (const c of this.clients) this.sendLive(c, now);
   }
 
   /** KickBotin widget: vain polli ja raidi. Palauttaa virheen tai null. */
@@ -63,8 +94,8 @@ export class Room {
     return null;
   }
 
-  /** `allow` rajaa roolit, esimerkiksi tunnelista kelpaa vain anturi. */
-  join(socket: Socket, allow: (role: ClientRole) => boolean = () => true) {
+  /** `allow` rajaa roolit, esimerkiksi tunnelista kelpaa vain anturi. `owner` = kirjautuminen on jo tarkistettu, joten avainta ei tarvita. */
+  join(socket: Socket, allow: (role: ClientRole) => boolean = () => true, owner = false) {
     let client: Client | null = null;
     let open = true;
     let second = 0, count = 0;
@@ -86,15 +117,16 @@ export class Room {
       } catch { return close(4002, 'format'); }
 
       if (!client) {
-        const role = msg.type === 'auth' ? this.o.role(msg.key) : null;
+        const role = msg.type !== 'auth' ? null : owner ? 'control' : this.o.role(msg.key);
         if (!role || !allow(role)) return close(4001, 'auth');
         clearTimeout(timer);
-        client = { socket, role, state: '', map: '', dash: '', mic: null };
-        socket.send(JSON.stringify({ type: 'hello', role, demo: !!this.o.onTest }));
+        client = { socket, role, state: '', map: null, dash: '', mic: null, live: '' };
+        socket.send(JSON.stringify({ type: 'hello', role, demo: !!this.o.onTest, pong: true }));
         this.clients.add(client);
         this.push(client, now);
         return;
       }
+      if (msg.type === 'ping') return socket.send('{"type":"pong"}');
       if (client.role === 'sensor') {
         if (msg.type === 'health') this.health(msg, now);
         if (msg.type === 'location') this.phone(msg, now, true);
@@ -152,10 +184,18 @@ export class Room {
   private watchers() { return [...this.clients].filter((c) => c.role !== 'sensor'); }
   get empty() { return this.clients.size === 0; }
 
-  private push(c: Client, now: number, state = JSON.stringify(this.o.engine().publicState(now)), map = JSON.stringify(this.o.engine().publicMap())) {
+  private sendLive(c: Client, now: number) {
+    if (c.role !== 'overlay') return;
+    const live = JSON.stringify(this.o.engine().location.live(now));
+    if (live !== c.live) { c.live = live; c.socket.send(`{"type":"live","live":${live}}`); }
+  }
+  private push(c: Client, now: number, state = JSON.stringify(this.o.engine().publicState(now)), map = mapJson(this.o.engine().publicMap(now))) {
     if (c.role === 'sensor') return;
     if (state !== c.state) { c.state = state; c.socket.send(`{"type":"state","state":${state}}`); }
-    if (map !== c.map) { c.map = map; c.socket.send(`{"type":"map","map":${map}}`); }
+    // Striimaajan näkymä ei piirrä karttaa, joten sille ei lähetetä reittiä.
+    const step = c.role === 'overlay' ? mapMessage(c.map, map) : null;
+    if (step) { c.map = map; c.socket.send(step); }
+    this.sendLive(c, now);
     if (c.role !== 'control') return;
     const dash = JSON.stringify(this.dashboard(now));
     if (dash !== c.dash) { c.dash = dash; c.socket.send(`{"type":"dash","dash":${dash}}`); }
@@ -189,7 +229,7 @@ export class Room {
     const watchers = this.watchers();
     if (!watchers.length) return;
     const state = JSON.stringify(this.o.engine().publicState(now));
-    const map = JSON.stringify(this.o.engine().publicMap());
+    const map = mapJson(this.o.engine().publicMap(now));
     for (const c of watchers) this.push(c, now, state, map);
   }
   effect(effect: Effect) {
@@ -197,5 +237,5 @@ export class Room {
     for (const c of this.watchers()) c.socket.send(s);
   }
   /** Avainten vaihto katkaisee vanhat yhteydet. */
-  kick() { for (const c of [...this.clients]) { this.clients.delete(c); c.socket.close(4001, 'auth'); } }
+  kick(only?: ClientRole, code = 4001) { for (const c of [...this.clients]) if (!only || c.role === only) { this.clients.delete(c); c.socket.close(code, 'auth'); } }
 }

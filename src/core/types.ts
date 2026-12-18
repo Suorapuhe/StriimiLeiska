@@ -140,6 +140,11 @@ export interface Dashboard {
 }
 
 export type Point = [lon: number, lat: number];
+/** Puhelimen suunta ja nopeus reaaliajassa. null = käytä viivästettyä tietoa. */
+export interface Live { deg: number | null; kmh: number | null }
+/** Vain reitin uudet pisteet. Koko reitti lähetetään, kun yhteys avautuu tai reitti muuttuu muuten kuin lopusta. */
+export interface MapStep { position: MapState['position']; add: Point[] }
+
 export interface MapState {
   /** null = kartta on piilotettu tai sijaintia ei saa näyttää */
   position: { point: Point; heading: number } | null;

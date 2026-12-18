@@ -1,4 +1,5 @@
 import { ATTRIBUTION, createMap } from '../../map-style';
+import type { MapState } from '../../../core/types';
 import { el, show, svg, type Widget } from '../../ui';
 import './style.css';
 
@@ -6,6 +7,7 @@ const ZOOM = 16.3;
 /** Kallistettu 3D-näkymä. Pelaaja on keskikohdan alapuolella, jotta eteen näkyy enemmän. */
 const PITCH = 52;
 const AHEAD = 56;
+const CREDIT_MS = 10_000;
 
 /** Kompassikehä: asteviivat ja ilmansuunnat pyörivät kartan mukana. */
 function compass() {
@@ -40,13 +42,20 @@ export default {
     const box = el('div', 'minimap', el('div', 'lens', canvas, el('div', 'cone'), el('div', 'glass')), ring.node, el('div', 'me'));
     const credit = el('div', 'credit', ATTRIBUTION);
     let gl: ReturnType<typeof createMap> | null = null;
-    let failed = false;
+    let failed = false, shown = false;
+    let hide: ReturnType<typeof setTimeout> | undefined;
+    // Kartta-aineiston lisenssi vaatii tekijän nimen. Se saa poistua ruudulta, kun sen on ehtinyt lukea, ja on myös lopetusruudussa.
+    const cite = () => { clearTimeout(hide); show(credit, shown && !failed); hide = setTimeout(() => show(credit, false), CREDIT_MS); };
+    let live: number | null = null, last: MapState['position'] = null;
+    /** Uusi liike katkaisee edellisen, joten paikka ja suunta annetaan aina yhdessä. */
+    const move = (duration: number) => { if (gl && last) gl.map.easeTo({ center: last.point, bearing: live ?? last.heading, duration, easing: (t) => t }); };
     show(box, false); show(credit, false);
     root.append(box, credit);
 
     return {
       map(m) {
-        show(box, !!m.position && !failed); show(credit, !!m.position && !failed);
+        show(box, !!m.position && !failed);
+        if (!!m.position !== shown) { shown = !!m.position; cite(); }
         if (!m.position || failed) return;
         if (!gl) {
           try {
@@ -61,8 +70,10 @@ export default {
           }
         }
         gl.update(m);
-        gl.map.easeTo({ center: m.position.point, bearing: m.position.heading, duration: 900, easing: (t) => t });
+        last = m.position;
+        move(900);
       },
+      live({ deg }) { if (deg !== live) { live = deg; move(600); } },
     };
   },
 } satisfies Widget;

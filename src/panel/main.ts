@@ -4,38 +4,59 @@ import { connect } from '../overlay/connection';
 import { el, number } from '../overlay/ui';
 import './style.css';
 
-// Avain siirretään pois osoiteriviltä, jotta se ei näy ruutukaappauksessa.
+// Pilvessä näkymä toimii vain Kick-kirjautumisella, eikä osoitteen avainta lueta. Omalla koneella avain siirretään pois osoiteriviltä.
+const cloud = location.pathname === '/panel';
 const fromHash = new URLSearchParams(location.hash.slice(1)).get('key');
 if (fromHash) {
-  sessionStorage.setItem('controlKey', fromHash);
+  if (!cloud) sessionStorage.setItem('controlKey', fromHash);
   history.replaceState(null, '', location.pathname);
+}
+/** Kirjautuminen on voinut loppua toisella laitteella. Silloin sivu vie kirjautumaan eikä yritä turhaan. */
+async function stillSignedIn() {
+  try { if (((await (await fetch('/api/me')).json()) as { state: string }).state === 'out') location.reload(); } catch { /* ei verkkoa */ }
 }
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 let state: PublicState | null = null, dash: Dashboard | null = null, online = false, shownChat = 0;
 let waiting: ReturnType<typeof setTimeout> | undefined;
-const socket = connect(sessionStorage.getItem('controlKey') ?? '', (m) => {
-  if (m.type === 'reply') { clearTimeout(waiting); $('reply').textContent = m.text; }
+/** Nämä voi lähettää turvallisesti uudelleen: kaksi kertaa on sama kuin kerran. */
+const REPEATABLE = ['collect', 'showmap', 'showplaces', 'hidehere'];
+let again: { m: { type: string }; until: number } | null = null;
+const socket = connect(cloud ? '' : sessionStorage.getItem('controlKey') ?? '', (m) => {
+  if (m.type === 'reply') { clearTimeout(waiting); again = null; $('reply').textContent = m.text; }
   if (m.type === 'state') { state = m.state; render(); }
   if (m.type === 'dash') { dash = m.dash; render(); chat(); tasks(); }
   if (m.type === 'hello') {
     if (m.role === 'overlay') $('status').textContent = 'Tämä on overlayn avain. Avaa paneeli paneelin osoitteesta.';
     buttons(m.demo);
+    const a = again;
+    again = null;
+    if (a && Date.now() < a.until) { online = true; send(a.m, true); }
   }
 }, (s) => {
   online = s === 'open';
   if (!online) render();
+  if (cloud && !online) void stillSignedIn();
   $('status').className = s;
   $('status').textContent = s === 'open' ? 'Yhteydessä' : s === 'denied' ? 'Avain ei kelpaa, kopioi osoite uudelleen' : 'Yhteys poikki';
 });
 
 /** Kertoo aina, jos käsky ei mennyt perille. Muuten striimaaja luulisi esimerkiksi kartan olevan piilossa. */
-function send(m: { type: string; [k: string]: unknown }): boolean {
+function send(m: { type: string; [k: string]: unknown }, second = false): boolean {
   clearTimeout(waiting);
+  const repeat = !second && REPEATABLE.includes(m.type);
+  again = repeat ? { m, until: Date.now() + 15_000 } : null;
+  if (!online && repeat) { socket.reconnect(); wait(15_000); return true; }
   if (!online) { $('reply').textContent = 'EI MENNYT PERILLE: yhteys on poikki. Yritä hetken päästä uudelleen.'; return false; }
   $('reply').textContent = 'Lähetetään…';
   socket(m);
-  waiting = setTimeout(() => { $('reply').textContent = 'EI VASTAUSTA: tarkista, menikö tämä perille.'; }, m.type === 'say' ? 12_000 : 4000);
+  if (m.type === 'say') wait(12_000);
+  else if (repeat) waiting = setTimeout(() => { socket.reconnect(); wait(12_000); }, 2500);
+  else wait(4000);
   return true;
+}
+function wait(ms: number) {
+  $('reply').textContent = 'Lähetetään…';
+  waiting = setTimeout(() => { again = null; $('reply').textContent = 'EI VASTAUSTA: tarkista, menikö tämä perille.'; socket.reconnect(); }, ms);
 }
 const command = (text: string) => send({ type: 'command', text });
 $('form').addEventListener('submit', (e) => {

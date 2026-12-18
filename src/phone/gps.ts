@@ -13,8 +13,8 @@ export function startGps(key: string, onStatus: (s: GpsStatus) => void) {
     const now = Date.now();
     if (now - last < 1500) return;
     last = now;
-    const { latitude: lat, longitude: lon, accuracy: acc } = p.coords;
-    send({ type: 'location', lat, lon, acc, ...(battery ? { battery: Math.round(battery.level * 100), charging: battery.charging } : {}) });
+    const { latitude: lat, longitude: lon, accuracy: acc, speed } = p.coords;
+    send({ type: 'location', lat, lon, acc, ...(speed === null ? {} : { kmh: speed * 3.6 }), ...(battery ? { battery: Math.round(battery.level * 100), charging: battery.charging } : {}) });
     onStatus('sending');
   }, (e) => onStatus(e.code === e.PERMISSION_DENIED ? 'denied' : 'noposition'), { enableHighAccuracy: true, maximumAge: 5000, timeout: 30_000 });
 }

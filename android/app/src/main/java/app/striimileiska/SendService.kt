@@ -13,6 +13,10 @@ import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager.PERMISSION_GRANTED
 import android.content.pm.ServiceInfo
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
@@ -37,7 +41,16 @@ class SendService : Service() {
     private var sentAt = 0L
     private var askedAt = 0L
     /** Palvelin on kuitannut aloituksen. Vasta sen jälkeen se voi myös lopettaa. */
-    private var begun = false
+    @Volatile private var begun = false
+    private var run = 0L
+    private var hub: Hub? = null
+    private var turn = Turn()
+    private var turner: ScheduledExecutorService? = null
+    private val compass = object : SensorEventListener {
+        private val r = FloatArray(9)
+        override fun onSensorChanged(e: SensorEvent) { runCatching { SensorManager.getRotationMatrixFromVector(r, e.values); turn.sensor(r) } }
+        override fun onAccuracyChanged(s: Sensor?, accuracy: Int) {}
+    }
     @Volatile private var listenedAt = 0L
     private var statusAt = 0L
     private var told: Messages.Phone? = null
@@ -56,6 +69,8 @@ class SendService : Service() {
 
     /** Paras tuore paikka jää voimaan: epätarkka verkkopaikka ei korvaa tarkkaa GPS-paikkaa. */
     private fun take(l: Location) {
+        if (l.hasSpeed() && l.accuracy <= 30 && age(l) < 5000) turn.speed(l.speed, SystemClock.elapsedRealtime())
+        if (l.hasBearing() && l.hasSpeed() && l.accuracy <= 30 && age(l) < 5000) turn.course(l.bearing, l.speed)
         val old = fix
         if (old != null && !Fixes.replaces(old.accuracy, age(old), l.accuracy)) return
         fix = l; Status.accuracy = l.accuracy.toInt()
@@ -66,7 +81,7 @@ class SendService : Service() {
     override fun onBind(intent: Intent?) = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP) { Vault(this).sending = false; stopSelf(); return START_NOT_STICKY }
+        if (intent?.action == STOP) { Vault(this).sending = false; end(startId, intent.getBooleanExtra(TELL, true)); return START_NOT_STICKY }
         if (worker != null) return START_NOT_STICKY
         val address = Vault(this).address
         if (address == null || checkSelfPermission(ACCESS_FINE_LOCATION) != PERMISSION_GRANTED) { stopSelf(); return START_NOT_STICKY }
@@ -76,6 +91,7 @@ class SendService : Service() {
 
     @SuppressLint("MissingPermission") // tarkistettu yllä
     private fun begin(address: Address) {
+        run = System.currentTimeMillis(); begun = false; sentFix = null; sentAt = 0; statusAt = 0; told = null; stepsAt = 0; watchSent = null; watchAt = 0; fix = null; beat = null
         val vault = Vault(this)
         val belt = vault.heart?.takeIf { checkSelfPermission(BLUETOOTH_CONNECT) == PERMISSION_GRANTED }
         startForeground(1, notification(), ServiceInfo.FOREGROUND_SERVICE_TYPE_LOCATION or if (belt != null) ServiceInfo.FOREGROUND_SERVICE_TYPE_CONNECTED_DEVICE else 0)
@@ -88,11 +104,22 @@ class SendService : Service() {
 
         if (belt != null) heart = Heart(this, belt.first, { watchSteps = it }) { beat = it }.also { it.connect() }
         network = Network(this)
-        val hub = Hub(address)
+        val hub = Hub(address).also { this.hub = it }
+        watchTurns(hub)
         val steps = if (vault.steps && Steps.available(this)) Steps(this) else null
         worker = Executors.newSingleThreadScheduledExecutor().also {
             // Poikkeus lopettaisi ajastuksen kokonaan, joten yksi epäonnistunut kierros ohitetaan.
             it.scheduleWithFixedDelay({ runCatching { Status.gpsOn = locations.isLocationEnabled; wakeGps(locations); round(hub, steps) } }, 0, 5, TimeUnit.SECONDS)
+        }
+    }
+
+    /** Kääntyminen kulkee omassa jonossaan, jotta hidas viesti ei pysäytä sitä. */
+    private fun watchTurns(hub: Hub) {
+        val sensors = getSystemService(SensorManager::class.java)
+        val s = sensors.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) ?: sensors.getDefaultSensor(Sensor.TYPE_GAME_ROTATION_VECTOR) ?: return
+        sensors.registerListener(compass, s, SensorManager.SENSOR_DELAY_UI)
+        turner = Executors.newSingleThreadScheduledExecutor().also {
+            it.scheduleWithFixedDelay({ runCatching { if (begun) turn.due(SystemClock.elapsedRealtime())?.let { d -> hub.post("/api/location", Messages.move(d)) } } }, 1000, 200, TimeUnit.MILLISECONDS)
         }
     }
 
@@ -172,7 +199,7 @@ class SendService : Service() {
     }
 
     private fun report(result: Status.Net): Boolean {
-        if (result == Status.Net.STOPPED) { if (begun) { Vault(this).sending = false; stopSelf(); Status.stoppedRemotely = true }; return false }
+        if (result == Status.Net.STOPPED) { if (begun) { Vault(this).sending = false; mainExecutor.execute { release(); stopSelf() }; Status.stoppedRemotely = true }; return false }
         Status.net = result
         if (result == Status.Net.OK) begun = true
         return result == Status.Net.OK
@@ -181,7 +208,7 @@ class SendService : Service() {
     private fun phone(): Messages.Phone {
         val (battery, charging) = battery()
         val (net, signal) = network?.read() ?: (null to null)
-        return Messages.Phone(battery, charging, net, signal)
+        return Messages.Phone(battery, charging, net, signal, Turn.Move(turn.heading(), turn.speed(SystemClock.elapsedRealtime())), run)
     }
 
     private fun battery(): Pair<Int?, Boolean?> {
@@ -201,23 +228,47 @@ class SendService : Service() {
             .addAction(Notification.Action.Builder(null, getString(R.string.stop), stop).build()).build()
     }
 
-    override fun onDestroy() {
+    /** Anturit kiinni heti. Palvelu elää vielä hetken, jotta lopetus ehtii perille ja tiedot poistuvat ruudulta. */
+    private fun end(startId: Int, tell: Boolean) {
+        val hub = hub; val run = run; val was = worker != null
+        release()
+        if (!tell || hub == null || !was) { stopSelf(startId); return }
+        Thread {
+            for (i in 0 until 4) {
+                val r = hub.post("/api/location", Messages.stop(run))
+                if (r != Status.Net.OFFLINE || Status.running) break
+                Thread.sleep(2000)
+            }
+            stopSelf(startId) // ei sammuta, jos Aloita painettiin sillä välin
+        }.start()
+    }
+
+    override fun onDestroy() { release(); super.onDestroy() }
+
+    private fun release() {
+        if (worker == null) return
         getSystemService(LocationManager::class.java).removeUpdates(listener)
-        heart?.close()
-        network?.close()
+        getSystemService(SensorManager::class.java).unregisterListener(compass)
+        turner?.shutdownNow(); turner = null
+        heart?.close(); heart = null
+        network?.close(); network = null
         worker?.shutdownNow(); worker = null
-        wake?.let { if (it.isHeld) it.release() }
+        wake?.let { if (it.isHeld) it.release() }; wake = null
         Status.running = false
-        super.onDestroy()
     }
 
     companion object {
         private const val STOP = "stop"
+        private const val TELL = "tell"
         private const val MAX_HOURS = 48
         private const val ASK_MS = 30_000L
         private const val RELISTEN_MS = 2 * 60_000L
         private val PROVIDERS = listOf(LocationManager.FUSED_PROVIDER, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER)
         fun start(context: Context) { context.startForegroundService(Intent(context, SendService::class.java)) }
-        fun stop(context: Context) { Vault(context).sending = false; context.stopService(Intent(context, SendService::class.java)) }
+        /** `tell` = palvelin poistaa tiedot ruudulta. Ei, kun palvelu vain käynnistetään uudelleen asetuksen vaihduttua. */
+        fun stop(context: Context, tell: Boolean = true) {
+            Vault(context).sending = false
+            if (Status.running) context.startService(Intent(context, SendService::class.java).setAction(STOP).putExtra(TELL, tell))
+        }
     }
 }

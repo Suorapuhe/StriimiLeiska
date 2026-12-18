@@ -16,6 +16,9 @@
     <string name="paste_yes">Yhdistä</string>
     <string name="cancel">Peru</string>
     <string name="saved">Osoite tallennettu</string>
+    <string name="link_used">Osoite on vanhentunut tai jo käytetty. Kopioi asetussivulta uusi.</string>
+    <string name="link_old">StriimiLeiska-osoitteesi on vanhaa versiota. Päivitä se ensin.</string>
+    <string name="no_net_link">Ei yhteyttä. Kopioi osoite uudelleen ja yritä taas.</string>
     <string name="forget">Poista osoite puhelimesta</string>
     <string name="forget_text">Sovellus lopettaa lähettämisen ja unohtaa avaimet.</string>
     <string name="delete">Poista</string>

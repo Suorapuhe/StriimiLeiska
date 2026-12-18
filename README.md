@@ -148,7 +148,7 @@ Kartta on aluksi pois. Se tulee näkyviin, kun painat striimaajan näkymässä *
 - Kaupunki ja sää näkyvät aina. Hyvin pienellä paikkakunnalla jo nimi voi riittää.
 - Sää- ja paikannimipalvelut (Open-Meteo, MET Norway, OpenStreetMap ja Photon) saavat sijainnin noin kilometrin tarkkuudella.
 - Karttakuvat haetaan OpenFreeMapista, joten se näkee, mitä aluetta katsotaan.
-- Lupa kirjoittaa chattiin on vapaaehtoinen. Jos annat sen, avain säilyy omassa Cloudflaressasi ja striimaajan näkymän osoitteella voi kirjoittaa nimelläsi. Luvan voi poistaa asetussivulta.
+- Lupa kirjoittaa chattiin on vapaaehtoinen. Jos annat sen, avain säilyy omassa Cloudflaressasi ja striimaajan näkymästä voi kirjoittaa nimelläsi. Näkymään pääsee vain kanavan omistajan Kick-kirjautumisella. Luvan voi poistaa asetussivulta.
 - Reitti poistuu 12 tunnin kuluttua viimeisestä sijainnista ohjelman ollessa käynnissä.
 
 ## Muokkaaminen

@@ -20,6 +20,8 @@ const FEED_SIZE = 3;
 const WEATHER_HIDE_MS = 3 * 3600_000;
 const CHAT_LINES = 40;
 const COLLECTED = new Set<StreamEvent['type']>(['location', 'phone', 'health', 'place', 'weather']);
+const READINGS = new Set<StreamEvent['type']>(['location', 'phone', 'health']);
+const APP_SILENT_MS = 3 * 60_000;
 const EARLY_VOTE_MS = 20_000, VOTE_REST_MS = 20_000;
 /** Kickin rajapinta voi kertoa vanhaa tietoa hetken, joten yksi "ei livenä" -vastaus ei vielä riitä. */
 const LIVE_DOUBT_MS = 90_000;
@@ -53,6 +55,7 @@ export interface SavedState {
   healthHidden?: boolean;
   /** Striimaaja lopetti puhelimen ja kellon tietojen keräyksen */
   stopped?: boolean;
+  appAt?: number | null;
   camera?: boolean;
   /** Milloin askeleet luettiin viimeksi tämän striimin laskuriin. null = seuraava lukema on lähtötaso */
   stepsAt?: number | null;
@@ -124,6 +127,8 @@ export class Engine {
   private voteFrom = 0;
   /** false = puhelimen ja kellon viestit hylätään, kunnes striimaaja aloittaa keräyksen uudelleen */
   collecting = true;
+  /** Milloin Android-sovelluksesta kuultiin. Se lähettää aina vähintään puolen minuutin välein. null = muu lähde tai ei mitään */
+  private appAt: number | null = null;
   private gpsTrouble: GpsTrouble | null = null;
   private chatLines: ChatLine[] = [];
   private chatId = 0;
@@ -156,6 +161,7 @@ export class Engine {
     this.calm = o.saved?.calm ?? false;
     this.healthHidden = o.saved?.healthHidden ?? false;
     this.collecting = !o.saved?.stopped;
+    this.appAt = o.saved?.appAt ?? null;
     this.streamXp = o.saved?.streamXp ?? 0;
     this.camera = o.saved?.camera ?? false;
     this.stepsAt = o.saved?.stepsAt ?? null;
@@ -174,10 +180,13 @@ export class Engine {
         subs: this.boards.subs.toJSON(),
       }, followers: this.followers, seen: [...this.seen], xp: this.xp.toJSON(), feed: this.feed, place: this.place, weather: this.weather,
       scene: { name: this.scene, endsAt: this.sceneEndsAt, stopping: this.stopping },
-      micMuted: this.micManual, calm: this.calm, healthHidden: this.healthHidden, stopped: !this.collecting, streamXp: this.streamXp, camera: this.camera, stepsAt: this.stepsAt,
+      micMuted: this.micManual, calm: this.calm, healthHidden: this.healthHidden, stopped: !this.collecting, appAt: this.appAt, streamXp: this.streamXp, camera: this.camera, stepsAt: this.stepsAt,
       live: { on: this.live, at: this.liveAt, offAt: this.offAt },
     };
   }
+  heardApp(now: number) { this.appAt = now; }
+  /** Sovellus pakotettiin kiinni tai puhelin sammui: se ei ehdi kertoa siitä, joten vanhat tiedot poistuvat ruudulta itsestään. */
+  private away(now: number) { return !this.collecting || (this.appAt !== null && now - this.appAt > APP_SILENT_MS); }
   /** Lopetus poistaa heti myös viimeisimmät lukemat, joten ruudulle ei jää vanhoja tietoja. */
   collect(on: boolean, now: number) {
     if (this.collecting === on) return;
@@ -188,7 +197,7 @@ export class Engine {
   }
   /** Asetusten vaihto kesken striimin: siirtää myös sen, mitä ei tallenneta levylle. */
   takeOver(old: Engine) {
-    for (const k of ['poll', 'kickPoll', 'kickPollAt', 'raids', 'obsLinked', 'fixAt', 'vote', 'early', 'voteFrom', 'tasksUntil', 'tasksAt', 'heart', 'steps', 'battery', 'net', 'gpsTrouble', 'chatLines', 'chatId', 'lastChat'] as const) (this as Record<string, unknown>)[k] = old[k];
+    for (const k of ['poll', 'kickPoll', 'kickPollAt', 'raids', 'obsLinked', 'fixAt', 'vote', 'early', 'voteFrom', 'tasksUntil', 'tasksAt', 'heart', 'steps', 'battery', 'net', 'gpsTrouble', 'chatLines', 'chatId', 'lastChat', 'appAt'] as const) (this as Record<string, unknown>)[k] = old[k];
   }
 
   /** Tieto tulee Kickin tapahtumasta tai minuutin välein tehtävästä tarkistuksesta (`polled`). */
@@ -235,6 +244,8 @@ export class Engine {
   /** Palauttaa vastauksen komentoon tai null. */
   handle(e: StreamEvent, now: number): string | null {
     if (!this.collecting && COLLECTED.has(e.type)) return null;
+    // Toinen lähde, esimerkiksi oma sijaintisivu, jatkaa siitä, mihin hiljennyt sovellus jäi.
+    if (READINGS.has(e.type) && this.away(now)) this.appAt = null;
     const id = `${e.source}:${e.id}`;
     if (this.seen.has(id)) return null;
     this.seen.add(id);
@@ -492,7 +503,7 @@ export class Engine {
   }
 
   publicState(now: number): PublicState {
-    const goals = this.config.goals;
+    const goals = this.config.goals, away = this.away(now);
     const goal = goals.find((g) => g.target > this.subs) ?? goals.at(-1);
     const missions = this.missionsVisible(now) ? this.missions : [];
     const pc = this.vote ? percents(this.vote.ballot.counts()) : [];
@@ -500,16 +511,16 @@ export class Engine {
       theme: this.config.theme, scene: this.scene, sceneEndsAt: this.sceneEndsAt, calm: this.calm, camera: this.camera, micMuted: this.micMuted, sounds: this.config.sounds,
       hiddenWidgets: this.config.hiddenWidgets,
       info: {
-        weather: this.weather && now - this.weather.at < WEATHER_HIDE_MS ? this.weather.text : null, tz: this.place?.tz ?? null,
-        place: this.place ? `${this.place.city}, ${this.place.country}` : null,
-        net: this.net && now - this.net.at < NET_HIDE_MS ? { type: this.net.type, bars: this.net.bars, stale: now - this.net.at > NET_STALE_MS } : null,
-        battery: this.battery && {
+        weather: !away && this.weather && now - this.weather.at < WEATHER_HIDE_MS ? this.weather.text : null, tz: this.place?.tz ?? null,
+        place: !away && this.place ? `${this.place.city}, ${this.place.country}` : null,
+        net: !away && this.net && now - this.net.at < NET_HIDE_MS ? { type: this.net.type, bars: this.net.bars, stale: now - this.net.at > NET_STALE_MS } : null,
+        battery: away ? null : this.battery && {
           percent: this.battery.percent, charging: this.battery.charging, stale: now - this.battery.at > BATTERY_STALE_MS,
         },
       },
-      heading: this.location.publicHeading,
-      speedKmh: this.location.speedKmh(now),
-      health: this.healthView(now),
+      heading: away ? null : this.location.publicHeading,
+      speedKmh: away ? null : this.location.speedKmh(now),
+      health: away ? { heartRate: null, heartRateStale: false, steps: null } : this.healthView(now),
       goal: goal ? { current: this.subs, target: goal.target, label: goal.label } : null,
       subathon: this.subathon.view(now),
       missions,
@@ -528,7 +539,7 @@ export class Engine {
 
   dashboard(now: number): Omit<Dashboard, 'overlays' | 'kick' | 'mic' | 'botAt' | 'chatWrite' | 'mapBroken'> {
     return {
-      chat: this.chatLines, missions: this.missions, location: this.location.status(now), safePlaces: this.location.safePlaces,
+      chat: this.chatLines, missions: this.missions, location: this.away(now) && this.location.status(now) === 'visible' ? 'nosignal' : this.location.status(now), safePlaces: this.location.safePlaces,
       phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, gpsTrouble: this.gpsTrouble, collecting: this.collecting, areaReady: this.location.areaPoint !== null, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
     };
   }
@@ -549,7 +560,10 @@ export class Engine {
     };
   }
 
-  publicMap(): MapState { return this.location.publicMap(); }
+  publicMap(now: number): MapState {
+    const map = this.location.publicMap();
+    return this.away(now) && !this.location.demoing ? { ...map, position: null } : map;
+  }
 }
 
 const km = (m: number) => Math.round(m / 100) / 10;

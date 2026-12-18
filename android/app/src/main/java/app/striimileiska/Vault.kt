@@ -20,14 +20,14 @@ class Vault(context: Context) {
             runCatching {
                 val raw = Base64.decode(stored, Base64.NO_WRAP)
                 val cipher = Cipher.getInstance(MODE).apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, raw, 0, IV)) }
-                val (origin, sensor, control) = String(cipher.doFinal(raw, IV, raw.size - IV)).split('\n')
-                Address(origin, sensor, control)
+                val (origin, sensor, session) = String(cipher.doFinal(raw, IV, raw.size - IV)).split('\n')
+                Address(origin, sensor, session)
             }.getOrNull()
         }
         set(value) {
             if (value == null) return prefs.edit { remove("address") }
             val cipher = Cipher.getInstance(MODE).apply { init(Cipher.ENCRYPT_MODE, key()) }
-            val data = cipher.doFinal("${value.origin}\n${value.sensorKey}\n${value.controlKey}".toByteArray())
+            val data = cipher.doFinal("${value.origin}\n${value.sensorKey}\n${value.session}".toByteArray())
             prefs.edit { putString("address", Base64.encodeToString(cipher.iv + data, Base64.NO_WRAP)) }
         }
 

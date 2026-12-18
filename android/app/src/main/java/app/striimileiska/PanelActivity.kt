@@ -7,6 +7,7 @@ import android.content.Intent
 import android.os.Bundle
 import android.view.WindowInsets
 import android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
+import android.webkit.CookieManager
 import android.webkit.RenderProcessGoneDetail
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -43,7 +44,7 @@ class PanelActivity : Activity() {
         }
         setContentView(frame)
         web = view
-        view.loadUrl(address.panel)
+        CookieManager.getInstance().setCookie(address.origin, address.cookie) { web?.loadUrl(address.panel) }
     }
 
     override fun onDestroy() { web?.destroy(); web = null; super.onDestroy() }

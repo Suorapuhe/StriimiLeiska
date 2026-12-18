@@ -1,5 +1,5 @@
 import type { MapState, PublicState, Ranked } from '../../../core/types';
-import { ATTRIBUTION, createMap } from '../../map-style';
+import { FULL_ATTRIBUTION, createMap } from '../../map-style';
 import { countdown, duration, el, number, setText, show, type Widget } from '../../ui';
 import './style.css';
 
@@ -68,7 +68,7 @@ export default {
     const title = el('h1'), earned = el('b', 'num'), total = el('span'), xp = el('div', 'earned', earned, total);
     const row = el('div', 'tiles'), canvas = el('div', 'canvas');
     const left = ranking(), right = ranking();
-    const day = el('div', 'day', canvas, el('div', 'credit-day', ATTRIBUTION));
+    const day = el('div', 'day', canvas, el('div', 'credit-day', FULL_ATTRIBUTION));
     const cols = el('div', 'cols', left.node, right.node, day);
     const box = el('div', 'scene', el('div', 'top', title, xp), row, cols);
     let gl: ReturnType<typeof createMap> | null = null;

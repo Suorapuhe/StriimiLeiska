@@ -74,3 +74,5 @@ export function createMap(container: HTMLElement, center: [number, number], zoom
 }
 
 export const ATTRIBUTION = '© OpenMapTiles, OpenStreetMap';
+/** Lopetusruudussa on koko teksti osoitteineen, koska livessä se näkyy vain hetken. */
+export const FULL_ATTRIBUTION = 'OpenFreeMap © OpenMapTiles, © OpenStreetMap, openstreetmap.org/copyright';

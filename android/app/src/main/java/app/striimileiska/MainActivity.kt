@@ -7,7 +7,9 @@ import android.Manifest.permission.BLUETOOTH_SCAN
 import android.Manifest.permission.POST_NOTIFICATIONS
 import android.annotation.SuppressLint
 import android.app.Activity
+import android.app.ActivityManager
 import android.app.AlertDialog
+import android.app.ApplicationExitInfo
 import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothManager
 import android.bluetooth.BluetoothProfile
@@ -26,6 +28,7 @@ import android.provider.Settings
 import android.view.View
 import android.view.WindowInsets
 import android.view.WindowManager.LayoutParams.FLAG_SECURE
+import android.webkit.CookieManager
 import android.widget.ArrayAdapter
 import android.widget.Button
 import android.widget.TextView
@@ -66,6 +69,7 @@ class MainActivity : Activity() {
 
     override fun onStart() {
         super.onStart()
+        if (fresh) { fresh = false; if (vault.sending && !Status.running && closedByUser()) vault.sending = false }
         // Päivitys tai puhelimen virransäästö sammuttaa lähetyksen. Se jatkuu, kun avaat sovelluksen.
         if (vault.sending && !Status.running && vault.address != null && granted(ACCESS_FINE_LOCATION)) SendService.start(this)
         tick.run()
@@ -143,16 +147,21 @@ class MainActivity : Activity() {
         AlertDialog.Builder(this).setTitle(R.string.paste_title).setMessage(getString(R.string.paste_text, address.host))
             .setNegativeButton(R.string.cancel, null)
             .setPositiveButton(R.string.paste_yes) { _, _ ->
-                SendService.stop(this)
-                vault.address = address
                 board.clearPrimaryClip() // avaimet eivät jää muiden sovellusten luettaviksi
-                toast(R.string.saved); draw()
+                Thread {
+                    val link = Hub(address).link()
+                    main.post {
+                        if (link.address != null) { SendService.stop(this); CookieManager.getInstance().removeAllCookies(null); vault.address = link.address }
+                        toast(if (link.address != null) R.string.saved else link.error)
+                        if (!isDestroyed) draw()
+                    }
+                }.start()
             }.show()
     }
 
     private fun forget() {
         AlertDialog.Builder(this).setTitle(R.string.forget).setMessage(R.string.forget_text).setNegativeButton(R.string.cancel, null)
-            .setPositiveButton(R.string.delete) { _, _ -> SendService.stop(this); vault.clear(); draw() }.show()
+            .setPositiveButton(R.string.delete) { _, _ -> SendService.stop(this); CookieManager.getInstance().removeAllCookies(null); vault.clear(); draw() }.show()
     }
 
     private fun start() {
@@ -192,7 +201,7 @@ class MainActivity : Activity() {
     }
 
     /** Uusi asetus voimaan, jos lähetys on jo päällä. */
-    private fun restart() { if (Status.running) { SendService.stop(this); main.postDelayed({ SendService.start(this) }, 700) } }
+    private fun restart() { if (Status.running) { SendService.stop(this, tell = false); main.postDelayed({ SendService.start(this) }, 700) } }
 
     @SuppressLint("MissingPermission") // kutsutaan vain luvan jälkeen
     private fun scan() {
@@ -224,5 +233,10 @@ class MainActivity : Activity() {
         scanner.startScan(null, ScanSettings.Builder().setScanMode(ScanSettings.SCAN_MODE_LOW_LATENCY).build(), callback)
     }
 
-    private companion object { const val LOCATION = 1; const val BLUETOOTH = 2; const val STEPS = 3 }
+    /** Pakotit sovelluksen kiinni asetuksista: lähetys ei silloin jatku itsestään, vaan vasta Aloita-napista. */
+    private fun closedByUser() = runCatching {
+        getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 1).firstOrNull()?.reason == ApplicationExitInfo.REASON_USER_REQUESTED
+    }.getOrDefault(false)
+
+    private companion object { var fresh = true; const val LOCATION = 1; const val BLUETOOTH = 2; const val STEPS = 3 }
 }

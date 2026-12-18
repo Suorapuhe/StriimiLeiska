@@ -17,6 +17,8 @@ const channel = (env: Env, id: string) => env.CHANNEL.get(env.CHANNEL.idFromName
 /** Avain on muotoa "kanava.salaisuus". Kanava ei ole salainen, ja se kertoo vain minne pyyntö ohjataan. */
 const split = (v: string | undefined) => /^([1-9]\d{0,14})\.([\w-]{43})$/.exec(v ?? '');
 const origin = (c: C) => new URL(c.req.url).origin;
+const session = (c: C) => split(getCookie(c, SESSION, 'host'));
+const keep = (c: C, value: string) => setCookie(c, SESSION, value, { prefix: 'host', httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: 30 * 24 * 3600 });
 const callback = (c: C) => `${origin(c)}/auth/callback`;
 
 app.use('*', async (c, next) => {
@@ -38,30 +40,29 @@ app.onError((e, c) => {
 /* ---- Kirjautuminen Kickillä ---- */
 app.get('/auth/login', async (c) => {
   if (missing(c.env).length) return c.redirect('/');
-  const state = randomToken(), verifier = randomToken(), chat = c.req.query('chat') === '1';
-  setCookie(c, OAUTH, `${state}.${verifier}${chat ? '.chat' : ''}`, { prefix: 'host', httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: 600 });
-  return c.redirect(await kickFor(c.env).authorizeUrl(callback(c), state, verifier, chat));
+  const state = randomToken(), verifier = randomToken(), mode = c.req.query('chat') === '1' ? 'chat' : c.req.query('to') === 'panel' ? 'panel' : '';
+  setCookie(c, OAUTH, `${state}.${verifier}${mode && `.${mode}`}`, { prefix: 'host', httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: 600 });
+  return c.redirect(await kickFor(c.env).authorizeUrl(callback(c), state, verifier, mode === 'chat'));
 });
 app.get('/auth/callback', async (c) => {
-  const [state = '', verifier = '', chat] = (getCookie(c, OAUTH, 'host') ?? '').split('.');
+  const [state = '', verifier = '', mode] = (getCookie(c, OAUTH, 'host') ?? '').split('.');
   deleteCookie(c, OAUTH, { prefix: 'host', secure: true, path: '/' });
   const code = c.req.query('code');
   // state estää sen, että joku toinen saisi sinut kirjautumaan omalla tunnuksellaan.
   if (missing(c.env).length || !code || !state || !keyMatches(c.req.query('state'), state)) return c.redirect('/?virhe=kirjautuminen');
   let user;
-  try { user = await kickFor(c.env).identify(code, verifier, callback(c), chat === 'chat'); } catch (e) {
+  try { user = await kickFor(c.env).identify(code, verifier, callback(c), mode === 'chat'); } catch (e) {
     console.error('Kirjautuminen:', (e as Error).message);
     return c.redirect('/?virhe=kick');
   }
   if (!channelAllowed(c.env, user)) { if (user.chat) await kickFor(c.env).dropChat(user.chat); return c.redirect('/?virhe=kanava'); }
   const stub = channel(c.env, String(user.id));
   const token = await stub.login({ id: user.id, name: user.name }, user.chat);
-  setCookie(c, SESSION, `${user.id}.${token}`, { prefix: 'host', httpOnly: true, secure: true, sameSite: 'Lax', path: '/', maxAge: 30 * 24 * 3600 });
-  return c.redirect(chat !== 'chat' ? '/' : user.chat ? '/?ok=chat' : '/?virhe=chat');
+  keep(c, `${user.id}.${token}`);
+  return c.redirect(mode === 'panel' ? '/panel' : mode !== 'chat' ? '/' : user.chat ? '/?ok=chat' : '/?virhe=chat');
 });
 
 /* ---- Asetussivu ---- */
-const session = (c: C) => split(getCookie(c, SESSION, 'host'));
 app.post('/api/me/*', async (c, next) => {
   // Muu sivu ei voi lähettää muutoksia kirjautuneen striimaajan nimissä.
   if (c.req.header('origin') !== origin(c) || !c.req.header('content-type')?.startsWith('application/json')) return c.text('Kielletty', 403);
@@ -89,6 +90,15 @@ app.post('/api/me/subscribe', async (c) => {
   const s = session(c), stub = s && channel(c.env, s[1]!);
   if (!stub || !(await stub.info(s[2]!))) return c.text('Kirjaudu uudelleen', 401);
   try { return c.json(await stub.kickSubscribe()); } catch (e) { return c.json({ error: (e as Error).message }, 502); }
+});
+app.post('/api/me/app', async (c) => {
+  const s = session(c), path = s && (await channel(c.env, s[1]!).appLink(s[2]!));
+  return path ? c.json({ link: origin(c) + path }) : c.text('Kirjaudu uudelleen', 401);
+});
+/** Sovellus vaihtaa kertakäyttöisen koodin omaan kirjautumiseensa. */
+app.post('/api/app/link', async (c) => {
+  const s = split(sensorKey(c.req.header('authorization'))), token = s && (await channel(c.env, s[1]!).redeem(s[2]!));
+  return token ? c.json({ session: `${s[1]}.${token}` }) : c.text('Osoite on vanhentunut tai jo käytetty', 401);
 });
 app.post('/api/me/nochat', async (c) => {
   const s = session(c), r = s && (await channel(c.env, s[1]!).forgetChat(s[2]!));
@@ -143,12 +153,35 @@ app.post('/api/kickbot', async (c, next) => (split(/^Bearer (.+)$/.exec(c.req.he
 });
 
 /* ---- Overlay ja paneeli ---- */
+/** Otsake tulee aina täältä: asiakkaan lähettämä poistetaan. */
+const connect = (c: C, id: string, token?: string) => {
+  const headers = new Headers(c.req.raw.headers);
+  headers.delete('x-session');
+  if (token) headers.set('x-session', token);
+  return channel(c.env, id).fetch(new Request(c.req.raw, { headers }));
+};
+const socket = (c: C) => c.req.header('upgrade') === 'websocket' && c.req.header('origin') === origin(c);
+// Striimaajan näkymä: vain kanavan omistajan kirjautuminen kelpaa, ei mikään avain.
+app.get('/ws', (c) => {
+  const s = session(c);
+  return s && socket(c) ? connect(c, s[1]!, s[2]!) : c.text('Kielletty', 403);
+});
 app.get('/ws/:id', (c) => {
   const id = c.req.param('id');
-  if (!/^[1-9]\d{0,14}$/.test(id) || c.req.header('upgrade') !== 'websocket' || c.req.header('origin') !== origin(c)) return c.text('Kielletty', 403);
-  return channel(c.env, id).fetch(c.req.raw);
+  if (!/^[1-9]\d{0,14}$/.test(id) || !socket(c)) return c.text('Kielletty', 403);
+  return connect(c, id);
 });
-const PAGES: Record<string, string> = { '/': '/setup.html', '/overlay': '/index.html', '/panel': '/panel.html', '/phone': '/phone.html', '/pulse': '/pulse.html' };
+const PAGES: Record<string, string> = { '/': '/setup.html', '/overlay': '/index.html', '/phone': '/phone.html', '/pulse': '/pulse.html' };
+const panel = async (c: C) => {
+  const s = session(c);
+  if (missing(c.env).length) return c.redirect('/');
+  if (!s || !(await channel(c.env, s[1]!).renew(s[2]!))) return c.redirect(/; wv\)/.test(c.req.header('user-agent') ?? '') ? '/?virhe=sovellus' : '/auth/login?to=panel');
+  keep(c, `${s[1]}.${s[2]}`);
+  const r = await c.env.ASSETS.fetch(new Request(new URL('/panel.html', c.req.url)));
+  return new Response(r.body, r);
+};
+app.get('/panel', panel);
+app.get('/panel.html', panel);
 app.get('*', (c) => c.env.ASSETS.fetch(new Request(new URL(PAGES[c.req.path] ?? c.req.path, c.req.url))));
 
 export default app;
