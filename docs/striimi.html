@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Striimipäivän lista</title>
+<meta name="description" content="Tarkistuslista ennen striimiä, komennot ja ohjeet, kun jokin menee pieleen.">
+<link rel="icon" href="kuvat/kuvake.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tyyli.css">
+</head>
+<body>
+<nav aria-label="Sivut"><a href="index.html">StriimiLeiska</a><a href="asennus.html">Asennus</a><a href="netti.html">Netti ja palvelin</a><a href="reppu.html">Striimireppu</a><a href="botti.html">Botti ja klipit</a><a href="striimi.html" aria-current=page>Striimipäivä</a></nav>
+<header class="band sign"><div class="in"><h1>Striimipäivä</h1><p>Avaa tämä sivu puhelimessa ennen lähtöä.</p><div class="toc"><a href="#ennen">Ennen lähtöä</a><a href="#komennot">Komennot</a><a href="#hata">Kun jokin menee pieleen</a><a href="#jalkeen">Striimin jälkeen</a></div></div></header><section class="band " id=ennen><div class="in"><h2>Ennen lähtöä</h2><ol class="steps">
+<li><h3>Virta</h3><p>Puhelimet, varavirta ja mikki täynnä. Kaapelit mukana.</p></li>
+<li><h3>Kotikone</h3><p>OBS ja go-irl auki. Lepotila pois.</p></li>
+<li><h3>Striimaajan näkymä</h3><p>Avaa se puhelimessa. Kaikkien pallojen pitää olla vihreitä.</p></li>
+<li><h3>Koti piilossa</h3><p>Kartta ei näy kotona.</p></li>
+<li><h3>Kuva ja ääni</h3><p>Lähetä kuva puhelimesta OBS:ään. Puhu ja katso, että mikserin palkki liikkuu.</p></li>
+<li><h3>Mykistys</h3><p>Paina Mykistä ja takaisin.</p></li>
+<li><h3>Tehtävät</h3><p>Lisää päivän tehtävät: <code>!addgoal Löydä paras korvapuusti</code></p></li>
+<li><h3>Aloita</h3><p>Kirjoita <code>!start 5</code>. Aloitusruutu näkyy viisi minuuttia, ja sitten kuva aukeaa itse. Lähde ulos ja odota, että olet poissa kotikadulta.</p></li>
+</ol></div></section><section class="band soft" id=komennot><div class="in"><h2>Komennot</h2><h3>Vain sinä</h3><table class="stack"><thead><tr><th>Komento</th><th>Mitä tapahtuu</th></tr></thead><tbody>
+<tr><td>!start 5</td><td>Aloitusruutu viideksi minuutiksi, sitten kuva</td></tr><tr><td>!brb</td><td>Taukoruutu. Käytä heti, kun et halua näyttää jotain.</td></tr><tr><td>!live</td><td>Kuva takaisin</td></tr><tr><td>!mute ja !unmute</td><td>Mikki kiinni ja auki</td></tr><tr><td>!stop</td><td>Lopetusruutu 2 minuuttia, sitten lähetys sammuu</td></tr></tbody></table>
+<h3>Sinä ja modit</h3><table class="stack"><thead><tr><th>Komento</th><th>Mitä tapahtuu</th></tr></thead><tbody>
+<tr><td>!map hide</td><td>Kartta piiloon heti. Takaisin: !map show</td></tr><tr><td>!addgoal Syö lakritsia</td><td>Uusi tehtävä, enintään 20</td></tr><tr><td>!goal1done</td><td>Tehtävä 1 suoritettu</td></tr><tr><td>!tasks</td><td>Tehtävät ruudulle 30 sekunniksi</td></tr><tr><td>!vote</td><td>Kyllä vai ei. Chat vastaa 1 tai 2.</td></tr><tr><td>!poll Minne? | Satama | Tori</td><td>Polli. Chat vastaa A tai B.</td></tr><tr><td>!subathon start</td><td>Subathon-kello käyntiin</td></tr><tr><td>!happyhour2</td><td>Tuplaa subathonin lisäajan tunniksi</td></tr><tr><td>/poll</td><td>Kickin oma polli. Näkyy overlayssa, kun <a href="botti.html#silta">KickBot on kytketty</a>.</td></tr><tr><td>!cam</td><td>Kehys toiselle kameralle. Sama uudelleen poistaa.</td></tr><tr><td>!fix</td><td>Ääni jäljessä tai kuva jumissa. Vain jos kuva kulkee <a href="netti.html">palvelimen ja OBS:n</a> kautta.</td></tr><tr><td>!clip 120</td><td>Kahden minuutin klippi (KickBot)</td></tr></tbody></table></div></section><section class="band " id=hata><div class="in"><h2>Kun jokin menee pieleen</h2>
+<details open><summary>Näkyi jotain, mitä ei olisi pitänyt</summary><p>Kirjoita <code>!brb</code> heti ja vaihda paikkaa. Poista klippi ja tallenne Kickin hallinnasta. Jos oma osoitteesi näkyi, lopeta striimi.</p></details>
+<details><summary>Kuva jäätyi</summary><p>Odota puoli minuuttia: taukokuva tulee itse ja live jatkuu. Jos kuva ei palaa, pysäytä ja käynnistä lähetys puhelimessa. Laske tarvittaessa laatu 720p:hen.</p></details>
+<details><summary>Ääni on jäljessä kuvasta</summary><p>Jos käytät omaa palvelinta ja OBS:ää, kirjoita <code>!fix</code>. Muuten pysäytä ja käynnistä lähetys puhelimessa. <a href="netti.html#aani">Pysyvä viive korjataan näin.</a></p></details>
+<details><summary>Puhelin on kuuma</summary><p>Kirjoita <code>!brb</code>, ota kuori pois ja mene varjoon. Laske 30 kuvaan sekunnissa ja 720p:hen.</p></details>
+<details><summary>Joku häiritsee tai uhkaa</summary><p>Mene ihmisten ilmoille. Kirjoita <code>!brb</code> ja <code>!map hide</code>. Hätätilanteessa soita 112.</p></details>
+<details><summary>Subathon-kello pysähtyi</summary><p>Näin kuuluu käydä, kun live katkeaa. Kello jatkuu itse, kun live palaa.</p></details></div></section><section class="band soft" id=jalkeen><div class="in"><h2>Striimin jälkeen</h2><ul><li>Kirjoita <code>!stop</code> ennen kuin käännyt kotiin päin.</li><li>Katso striimaajan näkymästä, että live on oikeasti kiinni.</li><li>Lataa akut ja pyyhi linssi.</li></ul>
+<h2>Muista myös nämä</h2><ul><li><b>Musiikki:</b> kaupan tai baarin musiikki voi johtaa tallenteen poistoon. Siirry kauemmas tai mykistä mikki.</li><li><b>Ihmiset:</b> julkisella paikalla saa yleensä kuvata, mutta älä kuvaa ketään kiusallisessa tilanteessa. Kotiin, pukuhuoneeseen ja vastaavaan ei saa kuvata ilman lupaa. Kaupassa ja kahvilassa kysy henkilökunnalta.</li><li><b>Lapset:</b> käännä kamera pois.</li><li><b>Liikenne:</b> älä lue chattia, kun ajat tai ylität tietä.</li></ul></div></section>
+<footer><p>StriimiLeiska on ilmainen ja avointa lähdekoodia (MIT). <a data-repo="">Koodi GitHubissa</a></p><p>Hinnat ja rajat tarkistettu 18.12.2026. Emme saa palkkiota täällä mainituista palveluista.</p></footer>
+<script src="sivu.js"></script>
+</body>
+</html>

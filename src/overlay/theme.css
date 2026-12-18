@@ -1,0 +1,58 @@
+/* Kaikki värit, reunat ja yhteiset palikat. Uusi teema: kopioi lohko ja vaihda nimi. */
+/* peli: syvä kylttisininen, vaalea reunavalo, keltainen korostus. Tumma 3D-kartta. */
+:root {
+  --plate: linear-gradient(165deg, #17418a, #0b1f49 70%); --deep: #081633; --edge: linear-gradient(165deg, #9cc7ff, #2f62b5 45%, #5f97ea);
+  --ink: #fff; --dim: #b9d2f6; --hi: #ffd21f; --on-hi: #14110a; --track: rgb(255 255 255 / .2); --rim: #9cc7ff;
+  --yes: #3ecf6e; --no: #e23d4b; --two: #6fb3ff; --ok: #7be495; --bad: #ff5d5d; --warm: #ff9f2e; --cut: 18px; --border: 3px; --strip: linear-gradient(rgb(8 22 51 / .92), rgb(8 22 51 / .62)); --feed: rgb(11 31 73 / .95);
+  --land: #35475a; --road: #e3ebf3; --case: #1b2633; --sea: #2287c4; --park: #3f8458; --house: #6f8aa6; --route: #ffd21f; --pin: #ff4d5e; --arrow: #ffd21f;
+}
+[data-theme='kyltti'] {
+  --plate: linear-gradient(#1a63c4, #0c4da2 45%, #093f88); --deep: #0c4da2; --edge: #fff; --rim: #fff; --dim: #cfe0f5; --two: #fff; --ok: #9be27f; --bad: #ff8b73;
+  --track: rgb(255 255 255 / .28); --cut: 0px; --border: 4px; --strip: linear-gradient(#1a63c4, #0c4da2 60%); --feed: #0c4da2;
+  --land: #e9e6da; --road: #fff; --case: #b9b5a6; --sea: #8fc3e0; --park: #b5d3a0; --house: #d3cebd; --route: #0c4da2; --pin: #e0301e; --arrow: #16181a;
+}
+[data-theme='yo'] {
+  --plate: rgb(12 15 17 / .82); --deep: #0c0f11; --edge: transparent; --rim: #5b6468; --ink: #f4f1e8; --dim: #b9b8b0; --hi: #f2b632;
+  --two: #62b4dc; --cut: 10px; --border: 0px; --strip: rgb(12 15 17 / .82); --feed: rgb(12 15 17 / .9);
+  --land: #2b3134; --road: #8d9699; --case: #1a1e20; --sea: #2f6f8c; --park: #40583f; --house: #4c5558; --route: #f2b632; --pin: #e8553f; --arrow: #fff;
+}
+/* Yläreunan osat alkavat kompassin alta */
+#stage { --top: 78px; --base: 48px; }
+/* XP-viiva on alareunassa, joten muut osat nousevat sen yläpuolelle */
+#stage.has-xp { --base: 72px; }
+/* Ilman kompassia yläreuna nousee */
+#stage.nocompass { --top: 40px; }
+/* Pohjakerros: widgetin oma style.css voittaa aina nämä säännöt */
+@layer base {
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html, body { margin: 0; background: transparent; overflow: hidden; }
+body { color: var(--ink); font-family: 'Barlow Condensed', 'Arial Narrow', sans-serif; font-weight: 500; }
+#stage { width: 1920px; height: 1080px; position: relative; transform-origin: 0 0; overflow: hidden; }
+/* Viistetty pelipaneeli: ::before on reuna, ::after on pinta */
+.plate { position: relative; isolation: isolate; padding: 14px 22px; --shape: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
+.plate::before, .plate::after { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: var(--shape); background: var(--edge); }
+.plate::after { inset: var(--border); background: var(--plate); }
+[data-theme='yo'] .plate::before { display: none; }
+[data-theme='kyltti'] .plate::before { clip-path: none; border-radius: 14px; box-shadow: 0 6px 18px rgb(0 0 0 / .4); }
+[data-theme='kyltti'] .plate::after { clip-path: none; border-radius: 10px; box-shadow: inset 0 2px 0 rgb(255 255 255 / .28); }
+.big { font-style: italic; font-weight: 700; }
+.num { font-variant-numeric: tabular-nums; font-weight: 700; }
+.row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }
+.small { font-size: 26px; color: var(--dim); }
+.stale { opacity: .5; }
+.bar { height: 16px; background: var(--track); margin-top: 8px; overflow: hidden; transform: skewX(-18deg); }
+.bar i { display: block; height: 100%; background: var(--hi); transition: width .4s ease-out; }
+/* Ennen ensimmäistä tilaa ruutu on tyhjä: katsojille ei näy tyhjiä laatikoita */
+.waiting .w { visibility: hidden !important; }
+/* Muut ruudut peittävät HUDin, ja rauhallinen tila piilottaa sivut */
+.covered .w:not(.w-scenes, .w-alerts), .calm .w-right, .calm .w-slot { visibility: hidden; }
+/* Kartan yläpuolen yhteinen paikka */
+.slot { position: absolute; left: 48px; bottom: calc(var(--base) + 388px); width: 400px; }
+/* Liuku vain alaspäin: kartan palatessa polli väistää heti */
+.nomap .slot { bottom: var(--base); transition: bottom .5s ease-out; }
+.slot h2 { font-size: 36px; font-weight: 600; margin: 2px 0 8px; line-height: 1.1; overflow-wrap: anywhere; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+/* Esikatselu selaimessa (#...&bg=1). OBS:ssä tausta on läpinäkyvä. */
+.preview { background: linear-gradient(#a9b9c2 47%, #6f7371 47%); }
+}

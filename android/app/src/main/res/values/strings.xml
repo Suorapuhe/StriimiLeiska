@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name" translatable="false">StriimiLeiska</string>
+    <string name="state_empty">Avaa asetussivusi, kopioi kohta Android-sovellus ja paina alta Liitä osoite.</string>
+    <string name="state_ready">Valmis. Paina Aloita ennen striimiä.</string>
+    <string name="state_on">Lähetys päällä. Voit sulkea näytön tai avata striimisovelluksen.</string>
+    <string name="start">Aloita</string>
+    <string name="stop">Lopeta</string>
+    <string name="open_panel">Avaa striimaajan näkymä</string>
+    <string name="paste">Liitä osoite</string>
+    <string name="paste_new">Vaihda osoite</string>
+    <string name="paste_bad">Leikepöydällä ei ole sovelluksen osoitetta. Kopioi se asetussivulta kohdasta Android-sovellus.</string>
+    <string name="paste_title">Yhdistetäänkö tähän?</string>
+    <string name="paste_text">%1$s\n\nSijaintisi lähetetään tähän osoitteeseen. Jatka vain, jos kopioit sen omalta asetussivultasi.</string>
+    <string name="paste_yes">Yhdistä</string>
+    <string name="cancel">Peru</string>
+    <string name="saved">Osoite tallennettu</string>
+    <string name="forget">Poista osoite puhelimesta</string>
+    <string name="forget_text">Sovellus lopettaa lähettämisen ja unohtaa avaimet.</string>
+    <string name="delete">Poista</string>
+    <string name="location">Sijainti ja akku</string>
+    <string name="steps">Askeleet</string>
+    <string name="heart">Syke Bluetoothilla</string>
+    <string name="off">Pois päältä</string>
+    <string name="waiting_gps">Odotetaan GPS-paikkaa. Mene ulos tai ikkunan viereen.</string>
+    <string name="gps_off">Puhelimen sijainti on pois päältä. Kytke se asetuksista.</string>
+    <string name="sent">Lähetetty kello %1$s</string>
+    <string name="no_net">Ei yhteyttä. Yritetään uudelleen.</string>
+    <string name="bad_key">Avain ei kelpaa. Kopioi uusi osoite asetussivulta.</string>
+    <string name="location_denied">Sijaintilupa puuttuu. Anna tarkka sijainti, kun sovellusta käytetään.</string>
+    <string name="steps_on">Ota askeleet käyttöön</string>
+    <string name="steps_off">Askeleet pois</string>
+    <string name="steps_ready">Käytössä, kun painat Aloita</string>
+    <string name="steps_value">%1$s askelta tänään</string>
+    <string name="steps_none">Health Connectissa ei ole vielä askelia tältä päivältä</string>
+    <string name="steps_missing">Tässä puhelimessa ei ole Health Connectia</string>
+    <string name="steps_denied">Lupa askeliin puuttuu. Salli askeleet Health Connectissa.</string>
+    <string name="steps_error">Askelia ei voitu lukea. Yritetään uudelleen.</string>
+    <string name="heart_pick">Valitse sykevyö tai kello</string>
+    <string name="heart_off">Syke pois</string>
+    <string name="heart_ready">%1$s. Käytössä, kun painat Aloita</string>
+    <string name="heart_value">Syke %1$d</string>
+    <string name="heart_connecting">Yhdistetään laitteeseen</string>
+    <string name="heart_lost">Laite katosi. Yritetään uudelleen.</string>
+    <string name="heart_scan">Etsitään. Laita sykkeen lähetys päälle kellosta.</string>
+    <string name="heart_none">Laitetta ei löytynyt</string>
+    <string name="bluetooth_off">Bluetooth on pois päältä</string>
+    <string name="bluetooth_denied">Lupa lähellä oleviin laitteisiin puuttuu</string>
+    <string name="battery_saver">Estä puhelinta sammuttamasta tätä</string>
+    <string name="channel">Lähetys päällä</string>
+    <string name="notify">Sijainti lähetetään striimiin</string>
+    <string name="ok">Selvä</string>
+    <string name="privacy">StriimiLeiska lukee Health Connectista vain tämän päivän askelmäärän. Se lähetetään omaan StriimiLeiska-osoitteeseesi ja näytetään striimissäsi. Tietoja ei myydä eikä lähetetä muille. Voit perua luvan milloin vain Health Connectin asetuksista.</string>
+</resources>

@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1017">
+<title>StriimiLeiska: striimaajan näkymä</title>
+<script type="module" src="./panel/main.ts"></script>
+</head>
+<body class="panel">
+<main>
+  <header><h1>StriimiLeiska</h1><p id="status" role="status">Yhdistetään</p></header>
+  <div class="deck">
+    <button id="mic" type="button" aria-pressed="false"><b>Mikki</b><span>Odotetaan tietoa</span></button>
+    <div id="scenes" role="group" aria-label="Mitä katsojat näkevät"></div>
+  </div>
+  <p id="reply" role="status"></p>
+  <div id="alarms" role="alert"></div>
+  <div id="tiles"></div>
+  <div id="todo" hidden><h2>Tehtävät</h2><ol></ol></div>
+  <section class="talk">
+    <h2>Chat</h2>
+    <ol id="chat" tabindex="0" aria-label="Chat"><li class="none">Viestit näkyvät tässä.</li></ol>
+    <form id="form"><input id="cmd" autocomplete="off" maxlength="300" aria-label="Komento" placeholder="!addgoal Löydä korvapuusti"><button>Lähetä</button></form>
+  </section>
+  <section><h2>Suojaa tämä paikka</h2><button id="hidetown" class="danger">Kaupunki 500 m</button><button id="hiderural" class="danger">Haja-asutus 3 km</button></section>
+  <div id="groups"></div>
+  <details id="help"><summary>Kaikki komennot</summary></details>
+</main>
+</body>
+</html>

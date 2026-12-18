@@ -1,0 +1,4 @@
+# Cloudflaren asennusnappi kysyy nämä. Älä kirjoita tähän tiedostoon oikeita arvoja.
+KICK_CLIENT_ID=
+KICK_CLIENT_SECRET=
+ALLOWED_CHANNELS=

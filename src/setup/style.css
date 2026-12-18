@@ -1,0 +1,37 @@
+/* Asetussivu: samat värit ja fontti kuin striimaajan näkymässä (panel/style.css) */
+.panel.setup main { max-width: 760px; }
+.panel.setup h1, .simple h1 { font-size: 44px; line-height: 1; }
+.panel.setup h2, .simple h2 { font-size: 34px; margin: 44px 0 12px; }
+.panel.setup h3 { font-size: 28px; font-weight: 700; line-height: 1.1; margin: 0 0 6px; }
+.panel.setup a { color: #8fc0ff; }
+.panel.setup p { max-width: 62ch; }
+/* Viesti pysyy näkyvissä, jotta tallennuksen tulos näkyy myös sivun lopussa */
+.panel.setup #message { max-width: none; position: sticky; top: 0; z-index: 2; margin: 10px -14px 14px; padding: 10px 14px; background: var(--bg); border-bottom: 2px solid var(--line); font-size: 22px; font-weight: 600; }
+.secret { background: var(--card); border-radius: 16px; padding: 18px 20px; margin: 12px 0; }
+.secret p { margin: 0 0 12px; color: var(--dim); }
+code { display: block; overflow-wrap: anywhere; margin-bottom: 10px; font-size: 16px; }
+.panel.setup .line { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 0; }
+.field { display: grid; gap: 6px; margin: 18px 0; font-weight: 600; font-size: 22px; }
+.panel.setup input, .panel.setup select, .panel.setup textarea { width: 100%; font: inherit; font-size: 21px; min-height: 52px; padding: 10px 14px; color: inherit; background: var(--card); border: 2px solid #6b7d8e; border-radius: 12px; }
+.panel.setup .secret input { background: var(--bg); }
+.panel.setup select:focus-visible, .panel.setup textarea:focus-visible, .panel.setup a:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+.panel.setup input[type='range'] { padding: 0; border: 0; background: transparent; accent-color: var(--sun); }
+.panel.setup small { font-size: 18px; font-weight: 500; color: var(--dim); }
+.panel button.quiet { background: #33414f; }
+.panel button.quiet:hover { background: #43556a; }
+.zone { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
+.warning { border-left: 5px solid var(--sun); padding-left: 14px; font-weight: 600; }
+.sound { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin: 14px 0; }
+.sound .field { margin: 0; }
+.save { position: sticky; bottom: 0; z-index: 1; margin: 24px -14px 0; padding: 12px 14px; background: var(--bg); }
+.panel .save button { width: 100%; min-height: 62px; font-size: 26px; font-weight: 700; background: var(--sun); color: #14110a; }
+.panel .save button:hover { background: #ffe26a; }
+.steps { display: grid; gap: 14px; padding: 0; margin: 0; list-style: none; counter-reset: step; }
+.steps > li { counter-increment: step; background: var(--card); border-radius: 16px; padding: 18px 20px; }
+.panel.setup .steps h2 { margin: 0 0 8px; font-size: clamp(26px, 7.500vw, 34px); }
+.steps > li > h2::before { content: counter(step); display: inline-grid; place-content: center; width: 1.3em; height: 1.3em; margin-right: 10px; border-radius: 50%; background: var(--sun); color: #14110a; }
+.steps .line { align-items: center; }
+.steps .line code { flex: 1 1 260px; margin: 0; }
+.steps ul { padding: 0; list-style: none; }
+.steps .done { color: #6fe29a; }
+.secret a { display: inline-block; margin-bottom: 12px; }

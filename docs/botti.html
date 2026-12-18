@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Botti ja klipit</title>
+<meta name="description" content="Ilmainen KickBot: !clip, omat komennot ja ajastetut viestit Kick-chattiin.">
+<link rel="icon" href="kuvat/kuvake.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tyyli.css">
+</head>
+<body>
+<nav aria-label="Sivut"><a href="index.html">StriimiLeiska</a><a href="asennus.html">Asennus</a><a href="netti.html">Netti ja palvelin</a><a href="reppu.html">Striimireppu</a><a href="botti.html" aria-current=page>Botti ja klipit</a><a href="striimi.html">Striimipäivä</a></nav>
+<header class="band sign"><div class="in"><h1>Klipit, omat komennot ja ajastetut viestit</h1><p>Nämä hoitaa ilmainen KickBot. StriimiLeiska ei tee samaa uudelleen, joten ne toimivat rinnakkain.</p><div class="toc"><a href="#alku">Lisää KickBot</a><a href="#clip">!clip</a><a href="#komennot">!ig ja muut</a><a href="#ajastus">Ajastetut viestit</a><a href="#silta">Kick-pollit ja raidit</a></div></div></header><section class="band " id=alku><div class="in"><h2>Lisää KickBot kanavallesi</h2><ol class="steps">
+<li><h3>Kirjaudu</h3><p>Avaa <a href="https://kickbot.com/login" target="_blank" rel="noopener noreferrer">kickbot.com/login</a>, tee tili ja paina <b>Link a Kick channel</b>.</p></li>
+<li><h3>Hyväksy Kickissä</h3><p>Kirjaudu striimikanavallasi ja hyväksy luvat. KickBot tarvitsee ne chatin lukemiseen ja kirjoittamiseen.</p></li>
+<li><h3>Tee KickBotista modi</h3><p>Kirjoita omaan Kick-chattiisi:</p><pre><code>/mod KickBot</code></pre></li>
+<li><h3>Kokeile</h3><p>Kirjoita chattiin <code>!ping</code>.</p><p class="ok">Nyt: KickBot vastaa Pong!</p></li>
+</ol><p>Voit lisätä modisi KickBotin tiimiin, niin hekin voivat tehdä komentoja.</p></div></section><section class="band soft" id=clip><div class="in"><h2>!clip tallentaa, mitä juuri tapahtui</h2><div class="split"><div><ol class="steps">
+<li><h3>Laita päälle</h3><p>Avaa <a href="https://kickbot.com/dashboard/clipcommand" target="_blank" rel="noopener noreferrer">Clip command</a> ja kytke <b>Clip command enabled</b>.</p></li>
+<li><h3>Valitse, kuka saa klipata</h3><p>Ota <b>Everyone</b> pois ja valitse <b>Mods</b>. Voit lisätä myös subit ja VIPit.</p></li>
+<li><h3>Kokeile livenä</h3><p>Kirjoita <code>!clip 120</code>. Uusi komento voi herätä vasta parin minuutin päästä.</p><p class="ok">Nyt: linkki klippiin tulee chattiin.</p></li>
+</ol></div>
+<div><h3>Kuinka pitkä klippi voi olla?</h3><table><thead><tr><th>Tapa</th><th>Enintään</th></tr></thead><tbody><tr><td><code>!clip</code></td><td>30 sekuntia</td></tr><tr><td><code>!clip 120</code>, ilmainen</td><td><b>2 minuuttia</b></td></tr><tr><td>Kickin oma klippinappi</td><td><b>3 minuuttia</b></td></tr><tr><td><code>!clip 240</code>, KickBot Premium</td><td>4 minuuttia</td></tr></tbody></table><p>Jos modi haluaa kolme minuuttia ilmaiseksi, hän painaa klippinappia Kickin videon alla. Klippi ei toimi, kun live on kiinni.</p></div></div>
+<p class="src">Lähde: <a href="https://kickbot.com/docs/chat-bot/clip-command" target="_blank" rel="noopener noreferrer">KickBotin ohje</a>.</p></div></section><section class="band " id=komennot><div class="in"><h2>!ig ja muut omat komennot</h2><ol class="steps">
+<li><h3>Avaa komennot</h3><p><a href="https://kickbot.com/dashboard/commands" target="_blank" rel="noopener noreferrer">Custom commands</a> ja paina <b>Add command</b>.</p></li>
+<li><h3>Kirjoita nimi ja vastaus</h3><p>Nimi ilman huutomerkkiä: <code>ig</code>. Vastaus: <code>Instagram: instagram.com/OMANIMI</code></p></li>
+<li><h3>Estä spämmi</h3><p>Kohtaan <b>Everyone waits</b> 10 sekuntia. Tallenna.</p><p class="ok">Nyt: <code>!ig</code> antaa linkin chattiin.</p></li>
+</ol><h3>Ilmaisella tasolla on päällä viisi komentoa kerralla</h3><table class="stack"><thead><tr><th>Komento</th><th>Vastaus</th></tr></thead><tbody>
+<tr><td>!ig</td><td>Instagram: instagram.com/OMANIMI</td></tr><tr><td>!some</td><td>IG: instagram.com/OMANIMI, TikTok: tiktok.com/@OMANIMI, YouTube: youtube.com/@OMANIMI</td></tr><tr><td>!dc</td><td>Tule Discordiin: discord.gg/OMAKOODI</td></tr><tr><td>!kamat</td><td>Kuvaan Androidilla ja IRL Prolla. Overlay on StriimiLeiska.</td></tr><tr><td>!aikataulu</td><td>Livenä ti, to ja la klo 18</td></tr></tbody></table>
+<div class="warn"><p><b>Älä tee KickBotiin näitä nimiä,</b> koska StriimiLeiska käyttää niitä: <code>!poll</code>, <code>!vote</code>, <code>!tasks</code>, <code>!map</code>, <code>!start</code>, <code>!live</code>, <code>!brb</code>, <code>!stop</code>, <code>!subs</code>, <code>!health</code>, <code>!xp</code>. Muuten molemmat reagoivat samaan komentoon.</p></div></div></section><section class="band soft" id=ajastus><div class="in"><h2>Ajastetut viestit ja mainokset</h2><ol class="steps">
+<li><h3>Avaa ajastukset</h3><p><a href="https://kickbot.com/dashboard/timer" target="_blank" rel="noopener noreferrer">Timed messages</a> ja paina <b>Add message</b>.</p></li>
+<li><h3>Kirjoita viesti</h3><p>Valitse <b>Send every</b>. Lyhin väli on 5 minuuttia. <b>Chat messages between</b> kertoo, montako viestiä chatissa pitää tulla välissä. Laita hiljaiseen chattiin 1.</p></li>
+<li><h3>Tallenna</h3><p>Ensimmäinen viesti tulee vasta, kun valittu aika on kulunut.</p><p class="ok">Nyt: botti muistuttaa puolestasi.</p></li>
+</ol><h3>Valmiit viestit</h3><table class="stack"><thead><tr><th>Viesti</th><th>Väli</th></tr></thead><tbody><tr><td>Seuraa kanavaa, se on ilmainen tapa tukea!</td><td data-l="Väli">15 min</td></tr><tr><td>Some ja Discord: kirjoita !some</td><td data-l="Väli">30 min</td></tr><tr><td>Mainos: YRITYS tarjoaa katsojille -10 % koodilla OMAKOODI</td><td data-l="Väli">20 min</td></tr></tbody></table>
+<ul><li>Ilmaisella tasolla on päällä kolme viestiä kerralla.</li><li>Viiden minuutin väli on mahdollinen, mutta se ärsyttää hiljaisessa chatissa. Aloita 15 minuutista.</li><li>Viestit voivat tulla myös, kun et ole livenä. Kytke ne silloin pois.</li><li>Merkitse maksettu mainos aina sanalla <b>Mainos</b> viestin alkuun ja kerro siitä myös ääneen.</li></ul></div></section><section class="band " id=silta><div class="in"><h2>Kickin oma /poll ja raidit overlayhin</h2><p>Kick ei kerro polleista ja raideista suoraan ohjelmille. KickBot kertoo, joten pieni ilmainen widget välittää ne StriimiLeiskaan. Tee tämä kerran tietokoneella.</p><ol class="steps">
+<li><h3>Lataa widget</h3><p>Avaa oma StriimiLeiska-osoitteesi ja etsi kohta <b>KickBot: Kickin pollit ja raidit</b>. Paina <b>Lataa widget (zip)</b> ja sitten <b>Kopioi</b>. Älä näytä kopioitua osoitetta striimissä.</p></li>
+<li><h3>Tuo se KickBotiin</h3><p>Avaa <a href="https://kickbot.com/dashboard/widget-create/code" target="_blank" rel="noopener noreferrer">KickBotin koodieditori</a>. Valitse <b>Files from your computer</b>, valitse lataamasi zip ja paina <b>Create widget</b>.</p></li>
+<li><h3>Liitä osoite</h3><p>Avaa <a href="https://kickbot.com/dashboard/saved-widgets" target="_blank" rel="noopener noreferrer">My widgets</a>, valitse widget ja liitä kopioimasi osoite kohtaan <b>StriimiLeiskan KickBot-osoite</b>.</p><p class="ok">Nyt: esikatselussa lukee <b>Yhteys StriimiLeiskaan toimii</b>.</p></li>
+<li><h3>Lisää widget OBS:ään</h3><p>Paina <b>Add to OBS</b> ja kopioi osoite. Lisää se OBS:ään: Lähteet, <b>+</b>, <b>Selain</b>, koko 480 x 120. Ota pois rasti kohdasta <b>Sulje lähde kun se ei ole näkyvissä</b>. Widget on striimissä näkymätön, mutta sen pitää olla mukana.</p></li>
+<li><h3>Kokeile raidi</h3><p>Paina KickBotin editorissa testinappia <b>Raid</b>.</p><p class="ok">Nyt: raidi-ilmoitus näkyy overlayssa, ja striimaajan näkymässä KickBotin pallo on vihreä.</p></li>
+<li><h3>Kokeile polli</h3><p>Tee Kickin chatissa polli komennolla <code>/poll</code> ja äänestä.</p><p class="ok">Nyt: polli näkyy kartan yläpuolella ja äänet liikkuvat.</p></li>
+</ol><div class="warn"><p><b>Mitä KickBot saa tietää?</b> Vain osoitteen, jolla voi lähettää pollin ja raidin. Sillä ei näe sijaintiasi eikä voi ohjata striimiä. Jos osoite vuotaa, paina asetussivulla <b>Vaihda kaikki avaimet</b>.</p><p>Tätä ei ole vielä kokeiltu oikealla KickBotilla.</p></div><p>Jos <code>/poll</code> ei toimi, käytä StriimiLeiskan omaa <code>!poll</code>-komentoa. Se ei tarvitse KickBotia.</p></div></section>
+<footer><p>StriimiLeiska on ilmainen ja avointa lähdekoodia (MIT). <a data-repo="">Koodi GitHubissa</a></p><p>Hinnat ja rajat tarkistettu 18.12.2026. Emme saa palkkiota täällä mainituista palveluista.</p></footer>
+<script src="sivu.js"></script>
+</body>
+</html>

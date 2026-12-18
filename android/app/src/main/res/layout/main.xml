@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android" android:id="@+id/root" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:clipToPadding="false">
+    <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:padding="18dp" android:divider="@drawable/gap" android:showDividers="middle">
+        <TextView style="@style/Title" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/app_name" android:accessibilityHeading="true" />
+        <TextView android:id="@+id/state" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" android:accessibilityLiveRegion="polite" />
+
+        <Button android:id="@+id/toggle" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/panel" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/open_panel" />
+
+        <LinearLayout android:id="@+id/lines" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="vertical" android:background="@drawable/card" android:padding="16dp" android:divider="@drawable/gap" android:showDividers="middle">
+            <TextView style="@style/Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/location" />
+            <TextView android:id="@+id/locationState" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView style="@style/Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/steps" />
+            <TextView android:id="@+id/stepsState" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Button android:id="@+id/steps" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <TextView style="@style/Name" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/heart" />
+            <TextView android:id="@+id/heartState" style="@style/Note" android:layout_width="match_parent" android:layout_height="wrap_content" />
+            <Button android:id="@+id/heart" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <Button android:id="@+id/battery" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/battery_saver" />
+        <Button android:id="@+id/paste" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <Button android:id="@+id/forget" style="@style/Big" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/forget" />
+    </LinearLayout>
+</ScrollView>

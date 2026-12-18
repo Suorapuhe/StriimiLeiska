@@ -1,0 +1,7 @@
+{
+  "width": 480,
+  "height": 120,
+  "settings": [
+    { "key": "osoite", "type": "text", "label": "StriimiLeiskan KickBot-osoite (kopioi asetussivulta)", "default": "" }
+  ]
+}

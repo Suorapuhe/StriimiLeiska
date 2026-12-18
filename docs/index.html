@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>StriimiLeiska</title>
+<meta name="description" content="Ilmainen pelityylinen overlay Kickin IRL-striimeihin: kartta, tehtävät, XP, pollit ja subathon. Ohjeet alusta loppuun.">
+<link rel="icon" href="kuvat/kuvake.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tyyli.css">
+</head>
+<body>
+<nav aria-label="Sivut"><a href="index.html">StriimiLeiska</a><a href="asennus.html">Asennus</a><a href="netti.html">Netti ja palvelin</a><a href="reppu.html">Striimireppu</a><a href="botti.html">Botti ja klipit</a><a href="striimi.html">Striimipäivä</a></nav>
+<header class="band sign hero"><div class="in">
+<div><h1>Pelin näköinen overlay Kickin IRL-striimiin</h1>
+<p>Kartta, kompassi, tehtävät, XP, äänestykset ja subathon samassa paketissa. Ilmainen, avoin ja omissa käsissäsi. Ohjeet vievät sinut alusta ensimmäiseen striimiin.</p>
+<div class="btns"><a class="btn" href="asennus.html">Aloita asennus</a><a class="btn alt" href="netti.html">Estä striimin katkeaminen</a></div></div>
+<figure><div class="shot"><img src="kuvat/katu.svg" alt=""><img src="kuvat/hud.webp" alt="Overlay striimin päällä: kompassi, kartta, polli, 1/2-äänestys, subigoal, syke ja askeleet"></div>
+<figcaption>Oikea overlay demon tiedoilla, taustana piirretty katu.</figcaption></figure>
+</div></header>
+<section class="band "><div class="in"><h2>Mitä katsojasi näkevät</h2><div class="grid">
+<figure><div class="shot"><img src="kuvat/katu.svg" alt=""><img src="kuvat/tehtavat.webp" loading="lazy" alt="Tehtävälista ja Tehtävä suoritettu -ilmoitus"></div><figcaption><b>Tehtävät ja XP</b>Modit lisäävät ja kuittaavat tehtäviä chatista. Jokaisesta saa XP:tä, ja taso säilyy striimistä toiseen.</figcaption></figure>
+<figure><div class="shot"><img src="kuvat/tauko.webp" loading="lazy" alt="Taukoruutu Palaan pian"></div><figcaption><b>Taukoruutu</b>Kirjoita <code>!brb</code>. Kuva menee piiloon ja mikki mykäksi, kun OBS on kytketty.</figcaption></figure>
+<figure><div class="shot"><img src="kuvat/loppu.webp" loading="lazy" alt="Lopetusruutu: matka, askeleet, XP ja kärkilistat"></div><figcaption><b>Lopetusruutu</b>Matka, askeleet, kerätty XP ja suurimmat tukijat. Kotisi ei näy kartalla.</figcaption></figure>
+</div></div></section><section class="band soft"><div class="in"><h2>Näin kuva kulkee</h2>
+<ol class="flow"><li><b>Puhelin</b><span>Kuvaa ja lähettää kuvan kahta nettiä pitkin</span></li><li><b>Kotikone</b><span>OBS lisää overlayn ja pitää liven päällä</span></li><li><b>Kick</b><span>Katsojat näkevät valmiin striimin</span></li></ol>
+<p>Jos puhelimen netti katkeaa, kotikone näyttää taukokuvaa ja live jatkuu. Overlay tulee omasta ilmaisesta Cloudflare-tilistäsi, joten kukaan muu ei hallitse sitä.</p>
+<p>Kotikone ei ole pakko. <a href="netti.html#valitse">Katso kaikki reitit ja valitse omasi.</a></p></div></section><section class="band "><div class="in"><div class="split"><div><h2>Tee nämä tässä järjestyksessä</h2>
+<ol class="steps">
+<li><h3><a href="asennus.html">Asenna overlay</a></h3><p>Cloudflare, Kick ja overlay omalla nimelläsi. Ilmainen.</p></li>
+<li><h3><a href="netti.html">Tee netti, joka ei katkea</a></h3><p>Kaksi nettiä ja oma striimipalvelin kotikoneelle. Ohjelmat ovat ilmaisia.</p></li>
+<li><h3><a href="reppu.html">Kokoa reppu</a></h3><p>Puhelin, virta ja kiinnitys niin, että kaikki kestää koko päivän.</p></li>
+<li><h3><a href="botti.html">Lisää botti</a></h3><p><code>!clip</code>, <code>!ig</code> ja ajastetut viestit.</p></li>
+<li><h3><a href="striimi.html">Tee testistriimi</a></h3><p>Tarkistuslista ennen lähtöä ja ohje, kun jokin menee pieleen.</p></li>
+</ol></div>
+<figure><img class="phone" src="kuvat/nakyma.webp" width="780" height="1688" loading="lazy" alt="Striimaajan näkymä puhelimessa: mikin nappi, ruudut, katsojat, akku ja yhteydet"><figcaption><b>Striimaajan näkymä</b>Näet chatin, katsojat, akun ja yhteydet. Mikki mykistyy yhdellä napilla.</figcaption></figure></div></div></section><section class="band soft"><div class="in"><h2>Mitä tämä maksaa</h2><table class="stack"><thead><tr><th>Osa</th><th>Hinta</th><th>Tarvitaanko?</th></tr></thead><tbody>
+<tr><td>StriimiLeiska ja Cloudflare</td><td data-l="Hinta">0 €</td><td data-l="Tarvitaanko">Kyllä</td></tr>
+<tr><td>Android-puhelin, IRL Pro, OBS ja go-irl</td><td data-l="Hinta">Ohjelmat 0 €</td><td data-l="Tarvitaanko">Kyllä</td></tr>
+<tr><td>KickBot</td><td data-l="Hinta">0 €</td><td data-l="Tarvitaanko">Suositus</td></tr>
+<tr><td>Toinen liittymä eri operaattorilta</td><td data-l="Hinta">Operaattorin hinta</td><td data-l="Tarvitaanko">Suositus, auttaa eniten</td></tr>
+<tr><td>Vuokrapalvelin</td><td data-l="Hinta">Alkaen noin 6 €/kk + alv</td><td data-l="Tarvitaanko">Vain, jos kotinettiin ei pääse ulkoa</td></tr></tbody></table>
+<div class="warn"><p><b>Tila:</b> kaikki on testattu demolla ja keinotekoisella Kickillä. Oikealla Kick-striimillä tätä ei ole vielä ajettu, joten tee aina testistriimi ensin.</p></div></div></section>
+<footer><p>StriimiLeiska on ilmainen ja avointa lähdekoodia (MIT). <a data-repo="">Koodi GitHubissa</a></p><p>Hinnat ja rajat tarkistettu 18.12.2026. Emme saa palkkiota täällä mainituista palveluista.</p></footer>
+<script src="sivu.js"></script>
+</body>
+</html>

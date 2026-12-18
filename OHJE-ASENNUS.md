@@ -1,0 +1,93 @@
+# Asennus Cloudflareen ilman omaa palvelinta
+
+Koodi on GitHubissa ja ohjelma pyörii Cloudflaren ilmaisella tasolla. Et tarvitse vuokrapalvelinta, verkkotunnusta tai omaa konetta päälle.
+
+> **Tila:** koko ketju on testattu Cloudflaren ajoympäristössä omalla koneella ja keinotekoisella Kickillä. Oikealla Kick-tilillä sitä ei ole vielä ajettu.
+
+Sama ohje kuvina ja pienin askelin on nettisivulla: [asennussivu](https://suorapuhe.github.io/StriimiLeiska/asennus.html).
+
+## 1. Tee Kick-sovellus
+
+1. Ota Kick-tilillä käyttöön kaksivaiheinen tunnistautuminen.
+2. Avaa [kick.com/settings/developer](https://kick.com/settings/developer) ja luo sovellus. Jos se vaatii Redirect URL:n, kirjoita toistaiseksi `https://example.com`.
+3. Oikeudeksi riittää käyttäjätietojen luku (`user:read`).
+4. Jätä sivu auki. Tarvitset Client ID:n ja Client Secretin. Erillistä bottitiliä ei tarvita.
+
+## 2. Vie koodi Cloudflareen
+
+**Helpoin tapa:** avaa tämä osoite ja kirjaudu. Nappia ei ole vielä kokeiltu oikealla tilillä. Jos se ei toimi, tee sama käsin alla.
+
+```
+https://deploy.workers.cloudflare.com/?url=https://github.com/Suorapuhe/StriimiLeiska
+```
+
+Cloudflare kysyy kolme arvoa:
+
+| Nimi | Arvo |
+|---|---|
+| `KICK_CLIENT_ID` | Kick-sovelluksen Client ID |
+| `KICK_CLIENT_SECRET` | Kick-sovelluksen Client Secret |
+| `ALLOWED_CHANNELS` | Kick-nimesi. Useampi pilkulla: `nimi1, nimi2`. Merkki `*` päästää kaikki. |
+
+Älä koskaan laita näitä GitHubiin, chattiin tai striimiin.
+
+**Sama käsin:** valitse Cloudflaressa **Workers & Pages > Create > Import a repository** ja oma repo. Build command saa olla tyhjä, deploy command on `npx wrangler deploy`. Lisää arvot kohtaan **Settings > Variables and Secrets**, tyyppi **Secret**.
+
+## 3. Kopioi osoitteet Kickiin
+
+Avaa oma osoitteesi (`https://striimileiska.OMA.workers.dev`). Siellä on kaksi osoitetta ja Kopioi-napit. Liitä ne Kickin sivulle ja tallenna:
+
+- **Redirect URL:** `https://OSOITTEESI/auth/callback`
+- **Enable Webhooks** päälle, **Webhook URL:** `https://OSOITTEESI/webhook`
+
+## 4. Kirjaudu
+
+Avaa osoitteesi ja paina **Kirjaudu Kickillä**. Saat omat avaimesi ja osoitteet:
+
+- **Overlay OBS:ään:** selainlähde 1920 x 1080. Täytä ensin OBS:n salasana ja mikin nimi, niin mikki mykistyy tauolla ja `!start` ja `!stop` toimivat: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
+- **Overlay puhelimeen:** sama overlay ja GPS samassa osoitteessa. Sovelluksen pitää antaa sivulle sijaintilupa.
+- **KickBot:** valinnainen. Tuo Kickin oman `/poll`-pollin ja raidit ruudulle: [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta).
+- **Striimaajan näkymä:** chat, katsojat, akku, yhteydet, napit ja kaikki komennot. Avaa puhelimessa tai toisella näytöllä.
+
+## 5. Suojaa kotisi ennen ensimmäistä striimiä
+
+1. Lisää asetussivulla kotisi piilotettavaksi alueeksi. Kaupungissa vähintään 300 m, haja-asutusalueella vähintään 3 km.
+2. Valitse lähtöpaikan automaattinen piilotus. Se suojaa hotellin, jota et ole lisännyt.
+3. Tee testistriimi, jota muut eivät näe, ja kävele ulos alueelta ja takaisin.
+
+Katso [README](README.md#sijainnin-turvallisuus): mitä suoja tekee ja mitä se ei voi estää.
+
+Näin kartta suojaa lisäksi itse:
+
+- Lähtöpaikka piilotetaan, kun striimi alkaa.
+- Lopetuspaikka piilotetaan vähintään 500 metrin säteeltä, kun painat **Lopetus** tai kirjoitat `!stop`. Reitti pysähtyy siihen, joten kotimatka ei piirry lopetusruutuun. Jos perut lopetuksen, sama paikka pysyy piilossa noin puolitoista vuorokautta.
+- Tämä ei auta, jos kävelet kotiin asti livenä ja kotisi puuttuu listalta: kartta näyttää sen ennen lopetusta. Lisää siksi koti aina listalle.
+
+## Puhelimen sijainti: Android-sovellus
+
+Selain pysäyttää sijainnin, kun vaihdat sovellusta. StriimiLeiskan oma sovellus lähettää sijainnin, akun, askeleet ja sykkeen myös näyttö kiinni. Se vaatii Android 12:n.
+
+1. Lataa [StriimiLeiska.apk](https://github.com/Suorapuhe/StriimiLeiska/releases/latest/download/StriimiLeiska.apk) puhelimeen ja asenna se. Varoitus tuntemattomasta lähteestä tulee kaikista Play Kaupan ulkopuolisista sovelluksista.
+2. Kopioi asetussivulta kohta **Android-sovellus** ja paina sovelluksessa **Liitä osoite**.
+3. Paina **Aloita** ja salli tarkka sijainti.
+
+## iPhone tai vanhempi Android: OwnTracks
+
+[OwnTracks](https://owntracks.org) on ilmainen ja avoin ja toimii taustalla.
+
+1. Asetukset > Yhteys: tila **HTTP**.
+2. URL: `https://OSOITTEESI/api/location`
+3. Käyttäjätunnus `kick`, salasana asetussivulta kohdasta **OwnTracks-salasana**.
+4. Valitse seurantatila **Move**, jotta sijainti päivittyy tiheään. Se kuluttaa akkua.
+
+## Monta striimaajaa
+
+Jokainen kirjautunut kanava saa omat avaimet, asetukset, tason ja tiedot, eivätkä kanavat näe toistensa tietoja. Suositus on silti, että jokainen asentaa oman kopion: ilmaisen tason päiväraja (100 000 pyyntöä) on yhteinen, ja palvelun ylläpitäjä näkisi muuten muiden sijainnit.
+
+## Ongelmia?
+
+- **Chat ei reagoi:** paina asetussivulla **Tarkista Kick-yhteys**.
+- **"Kanava ei ole sallittujen listalla":** tarkista `ALLOWED_CHANNELS`.
+- **Avain vuoti:** paina **Vaihda kaikki avaimet**. Vanhat osoitteet lakkaavat heti.
+- **`!stop` ei lopeta lähetystä:** lähetät suoraan puhelimesta Kickiin, tai OBS-kytkentä puuttuu osoitteesta.
+- **Mikin nappi on harmaa:** OBS:n WebSocket-palvelin ei ole päällä, salasana on väärä tai äänilähteen nimi on eri kuin OBS:ssä. Jos lähetät puhelimen sovelluksella ilman OBS:ää, mykistä mikki siitä sovelluksesta.

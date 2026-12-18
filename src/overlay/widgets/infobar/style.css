@@ -1,0 +1,22 @@
+.infobar { position: absolute; left: 50%; top: calc(var(--top) + 6px); transform: translateX(-50%); display: flex; padding: 14px 20px; --shape: polygon(0 0, 100% 0, calc(100% - 22px) 100%, 22px 100%); font-size: 34px; font-weight: 600; white-space: nowrap; }
+.infobar > span { padding: 0 22px; border-left: 2px solid var(--track); }
+.infobar > span:first-child { border: 0; }
+.battery { display: flex; align-items: center; gap: 12px; }
+.battery.low { color: var(--hi); }
+.battery.empty .cell, .battery.empty .num { color: #fff; background: #d3202f; }
+.battery.empty .num { padding: 0 8px; border-radius: 5px; }
+.battery.alarm .num { animation: alarm 1s ease-in-out infinite; }
+@keyframes alarm { 50% { background: #ff5a5a; } }
+.bolt, .unplugged { width: 34px; height: 34px; display: grid; place-items: center; border-radius: 50%; }
+.bolt { background: #1f9d4d; }
+.unplugged { background: #d3202f; }
+.bolt svg, .unplugged svg { width: 24px; height: 24px; }
+.bolt path { fill: #fff; }
+.unplugged path { fill: none; stroke: #fff; stroke-width: 2.400; stroke-linecap: round; }
+/* Pitkä paikannimi tai sää lyhenee, jotta palkki ei osu syötteeseen tai tavoitteeseen */
+.infobar { max-width: 940px; }
+.infobar > span { flex: none; }
+.infobar .place, .infobar .weather { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.cell { width: 44px; height: 22px; border: 3px solid currentColor; border-radius: 5px; padding: 2px; position: relative; }
+.cell::after { content: ''; position: absolute; right: -8px; top: 4px; width: 4px; height: 8px; background: currentColor; }
+.cell i { display: block; height: 100%; background: currentColor; }

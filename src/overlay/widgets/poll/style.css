@@ -1,0 +1,17 @@
+.option { font-size: 30px; margin-top: 10px; }
+.option:nth-child(n + 2) .bar i { background: var(--two); }
+.option.winner { background: var(--hi); color: var(--on-hi); font-weight: 700; margin: 10px -12px 0; padding: 4px 12px 10px; }
+.option.winner .bar { background: rgb(0 0 0 / .22); }
+.option.winner .bar i { background: var(--on-hi); }
+/* Neljä tai viisi vaihtoehtoa: tiiviimmät rivit, jotta polli mahtuu kartan yläpuolelle */
+.poll:has(.option:nth-child(4)) .option { font-size: 26px; margin-top: 5px; }
+.poll:has(.option:nth-child(4)) .option.winner { padding: 2px 12px 6px; }
+.poll:has(.option:nth-child(4)) .bar { height: 9px; margin-top: 3px; }
+.poll:has(.option:nth-child(4)) h2 { font-size: 31px; }
+/* Kiinteä enimmäiskorkeus: polli ei yllä syötteeseen eikä yläpalkkiin */
+.poll h2 { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.option .row span:first-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.option .row .num { flex: none; }
+/* Kickin omassa pollissa voi olla kahdeksan vaihtoehtoa */
+.poll:has(.option:nth-child(6)) .option { font-size: 24px; margin-top: 3px; }
+.poll:has(.option:nth-child(6)) h2 { font-size: 28px; margin-bottom: 4px; }

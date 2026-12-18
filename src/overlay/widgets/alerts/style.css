@@ -1,0 +1,15 @@
+.alert { position: absolute; left: 50%; top: 194px; transform: translateX(-50%); display: flex; align-items: center; gap: 26px; --plate: linear-gradient(#ffe667, var(--hi) 50%, #f5b400); --edge: #fff; --shape: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%); color: var(--on-hi); padding: 18px 56px; white-space: nowrap; animation: alert-in .35s ease-out; z-index: 2; }
+.alert b { font-style: italic; font-size: 62px; line-height: 1; }
+.alert span { font-size: 38px; font-weight: 600; }
+@keyframes alert-in { 0% { transform: translate(-50%, -24px) scale(1.04); opacity: 0; } 70% { transform: translate(-50%, 0) scale(.97); opacity: 1; } }
+/* Pitkä teksti ei mene pollin tai tehtävien päälle */
+.alert { max-width: 900px; }
+.alert b { flex: none; min-width: 0; max-width: 560px; overflow: hidden; text-overflow: ellipsis; padding-right: 8px; }
+.alert span { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+/* Tehtävä suoritettu: matala, jotta kuva ei peity. Tehtävän teksti saa kaksi pientä riviä. */
+.alert.mission-done { max-width: 900px; padding: 14px 36px; gap: 22px; }
+.mission-done b { max-width: none; font-size: 52px; }
+.mission-done span { white-space: normal; font-size: 30px; line-height: 1; max-height: 60px; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+[data-theme='kyltti'] .alert { --plate: var(--hi); --edge: var(--on-hi); }
+/* Aloitus-, tauko- ja lopetusruudussa ilmoitus on alhaalla, jotta se ei peitä otsikkoa */
+.covered .alert { top: auto; bottom: 26px; }

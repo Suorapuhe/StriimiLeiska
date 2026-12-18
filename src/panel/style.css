@@ -1,0 +1,98 @@
+@import '@fontsource/barlow-condensed/latin-500.css';
+@import '@fontsource/barlow-condensed/latin-600.css';
+@import '@fontsource/barlow-condensed/latin-700.css';
+@import '@fontsource/barlow-condensed/latin-700-italic.css';
+* { box-sizing: border-box; }
+body { margin: 0; background: #f3f4f2; color: #16181a; font: 17px/1.5 system-ui, sans-serif; }
+main { max-width: 720px; margin: 0 auto; padding: 20px 16px 48px; }
+h1 { font-size: 26px; margin: 0; }
+h2 { font-size: 18px; margin: 24px 0 8px; }
+#status { margin: 4px 0 20px; }
+#reply { min-height: 1.5em; font-weight: 600; margin: 8px 0 0; }
+label { font-weight: 600; }
+.line { display: flex; gap: 8px; margin-top: 4px; }
+input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border: 2px solid #6b7276; border-radius: 8px; background: #fff; color: inherit; }
+button { font: inherit; font-weight: 600; min-height: 46px; padding: 8px 14px; border: 0; border-radius: 8px; background: #0c4da2; color: #fff; cursor: pointer; }
+button:hover { background: #083a7c; }
+button:focus-visible, input:focus-visible { outline: 3px solid #e0a800; outline-offset: 2px; }
+section button { margin: 0 8px 8px 0; }
+/* Striimaajan näkymä: samaa kylttiperhettä kuin overlay. Luetaan ulkona yhdellä vilkaisulla,
+   joten tieto on isolla ja yhdellä rivillä. */
+.panel { --bg: #0b1017; --card: #151d27; --line: #263341; --dim: #a9b7c4; --blue: #0c4da2; --sun: #ffd21f; --go: #2fbf6b; --stop: #d3202f;
+  background: var(--bg); color: #f4f7fa; font: 500 20px/1.3 'Barlow Condensed', 'Arial Narrow', sans-serif; }
+.panel main { max-width: 1080px; padding: max(14px, env(safe-area-inset-top)) 14px 56px; }
+.panel h1, .panel h2, .panel button, .panel .tile, .panel summary { white-space: nowrap; }
+.panel header { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.panel h1 { font-size: 30px; font-style: italic; font-weight: 700; }
+.panel h2 { font-size: 28px; font-weight: 700; margin: 30px 0 10px; line-height: 1; }
+.panel #status { margin: 0; color: var(--dim); display: flex; align-items: center; gap: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.panel #status::before { content: ''; flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--stop); }
+.panel #status.open::before { background: var(--go); }
+.panel button { border-radius: 12px; background: var(--blue); font: inherit; font-size: 21px; font-weight: 600; min-height: 52px; padding: 8px 12px; overflow: hidden; text-overflow: ellipsis; }
+.panel button:hover { background: #1a63c4; }
+.panel button:active { transform: translateY(1px); }
+.panel button:focus-visible, .panel input:focus-visible, #chat:focus-visible, .panel summary:focus-visible { outline: 3px solid var(--sun); outline-offset: 2px; }
+/* Mikki ja ruutu pysyvät näkyvissä, vaikka sivua vierittää */
+.deck { position: sticky; top: 0; z-index: 2; display: grid; gap: 8px; margin: 10px -14px 0; padding: 8px 14px 10px; background: var(--bg); }
+.panel #mic { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 92px; padding: 10px 22px; background: #33414f; border: 4px solid #fff; border-radius: 16px; }
+#mic b { font-size: clamp(38px, 10.500vw, 54px); font-weight: 700; font-style: italic; line-height: 1; }
+#mic span { font-size: 19px; white-space: normal; text-align: right; line-height: 1.1; }
+.panel #mic.on { background: #14713f; }
+.panel #mic.off { background: var(--stop); }
+#scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--card); border-radius: 14px; }
+.panel #scenes button { background: transparent; color: var(--dim); font-size: 22px; padding: 8px 4px; border-radius: 10px; }
+.panel #scenes button:hover { background: var(--line); }
+.panel #scenes button[aria-pressed='true'] { background: var(--sun); color: #14110a; font-weight: 700; }
+.panel #reply { margin: 6px 2px 0; font-size: 20px; color: var(--dim); }
+.panel #reply:empty { min-height: 0; }
+#alarms p { background: var(--stop); color: #fff; font-size: 27px; font-weight: 700; line-height: 1.1; border-radius: 12px; padding: 12px 16px; margin: 8px 0 0; }
+#tiles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; margin: 12px 0 0; }
+.tile { --mark: #5b6b7a; display: grid; background: var(--card); border-radius: 14px; padding: 10px 14px 12px; min-width: 0; }
+.tile span { display: flex; align-items: center; justify-content: space-between; color: var(--dim); font-size: 19px; }
+.tile span::after { content: ''; width: 11px; height: 11px; border-radius: 50%; background: var(--mark); }
+.tile b { font-size: 38px; font-weight: 700; line-height: 1.1; font-variant-numeric: tabular-nums; overflow: hidden; text-overflow: ellipsis; }
+.tile b.long { font-size: 30px; line-height: 42px; }
+.tile small { color: var(--dim); font-size: 18px; overflow: hidden; text-overflow: ellipsis; }
+.tile.good { --mark: var(--go); }
+.tile.warn { --mark: var(--sun); }
+.tile.bad { --mark: #fff; background: #7a1420; }
+.tile.bad span, .tile.bad small { color: #ffd9d9; }
+#todo ol { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; max-height: 330px; overflow-y: auto; }
+#todo li { display: flex; align-items: center; gap: 12px; background: var(--card); border-radius: 12px; padding: 6px 6px 6px 14px; }
+#todo li b { color: var(--sun); font-size: 26px; min-width: 24px; }
+#todo li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#todo li button { flex: none; min-width: 84px; }
+#todo .done span { text-decoration: line-through; color: var(--dim); }
+#todo .done button { background: #33414f; }
+#chat { list-style: none; margin: 0; padding: 12px 14px; height: 320px; overflow-y: auto; background: var(--card); border-radius: 14px 14px 0 0; overflow-wrap: anywhere; font-size: 21px; }
+#chat li { padding: 3px 0; }
+#chat b { font-weight: 700; }
+#chat .mod b { color: #6fe29a; }
+#chat .owner b { color: var(--sun); }
+#chat .none { color: var(--dim); }
+#form { display: flex; gap: 8px; padding: 8px; background: var(--line); border-radius: 0 0 14px 14px; }
+.panel input { background: var(--bg); border: 0; border-radius: 10px; color: inherit; font-size: 20px; }
+.panel input::placeholder { color: #8b9aa8; }
+.panel section:not(.talk, .secret), #groups section { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.panel section h2 { grid-column: 1 / -1; margin-bottom: 2px; }
+.panel section button { margin: 0; }
+.panel .talk h2 { margin-bottom: 10px; }
+.panel button.danger { background: var(--sun); color: #14110a; font-weight: 700; }
+.panel button.danger:hover { background: #ffe26a; }
+#help { margin-top: 30px; }
+#help summary { cursor: pointer; font-weight: 700; font-size: 28px; padding: 10px 0; }
+#help h3 { margin: 22px 0 8px; font-size: 22px; color: var(--sun); }
+#help section { display: block; }
+#help dl { margin: 0; display: grid; grid-template-columns: minmax(130px, 2fr) 3fr; gap: 10px 16px; }
+#help dt { font-weight: 700; overflow-wrap: anywhere; }
+#help dd { margin: 0; color: #cfd9e2; }
+@media (min-width: 820px) {
+  .deck { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  #tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  #mic b { font-size: 46px; }
+}
+/* Puhelimen sijainti- ja sykesivut */
+.simple h1 { font-size: 44px; line-height: 1; margin-top: 10px; }
+.panel.simple #status { font-size: 26px; font-weight: 600; margin: 18px 0; white-space: normal; color: #f4f7fa; }
+.panel.simple #status::before { display: none; }
+.simple #start, .simple #connect { width: 100%; min-height: 72px; font-size: 28px; font-weight: 700; background: var(--sun); color: #14110a; }

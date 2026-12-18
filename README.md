@@ -1,0 +1,159 @@
+# StriimiLeiska
+
+Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, kääntyvä kartta, subigoal, subathon, tehtävät, äänestykset, syke, askeleet, XP ja tasot samassa OBS-lähteessä.
+
+**[Avaa ohjesivu](https://suorapuhe.github.io/StriimiLeiska/)**: asennus vaihe kerrallaan, oma striimipalvelin, striimireppu, KickBot ja striimipäivän lista.
+
+[![Asenna Cloudflareen](https://deploy.workers.cloudflare.com/button)](https://deploy.workers.cloudflare.com/?url=https://github.com/Suorapuhe/StriimiLeiska)
+
+![StriimiLeiska ruudulla: kompassi, kartta, sää, subigoal, syke ja XP](docs/kuvat/hud.webp)
+
+> **Tila:** Kick-kirjautuminen, webhookit, sijainti, paikka ja sää on rakennettu ja testattu keinotekoisella Kickillä. Oikealla Kick-tilillä, oikealla KickBotilla tai asennusnapilla niitä ei ole vielä ajettu. Mikin mykistys on testattu oikealla OBS 30.2.3:lla.
+
+## Kaksi tapaa käyttää
+
+| Tapa | Kenelle |
+|---|---|
+| **Cloudflare, ilmainen** | Oikeaan striimiin. Ei omaa palvelinta. Ohje: [OHJE-ASENNUS.md](OHJE-ASENNUS.md) |
+| **Oma kone** | Demo ja muokkaus. Kick toimii vain Cloudflare-versiossa. |
+
+## Mistä tiedot tulevat
+
+| Tieto | Lähde | Hinta |
+|---|---|---|
+| Chat, seuraajat, subit, lahjasubit, Kicksit, katsojat | Kickin virallinen rajapinta | ilmainen |
+| Kickin oma `/poll` ja raidit | KickBotin ilmainen widget, [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta) | ilmainen, valinnainen |
+| Kartta | OpenFreeMap ja OpenStreetMap | ilmainen |
+| Kaupunki ja sää | Nominatim ja Open-Meteo | ilmainen, ei-kaupalliseen käyttöön |
+| Sijainti, akku, askeleet ja syke | oma puhelin ja kello | ilmainen |
+
+Ainoa rahalahja on Kicks. Muita lahjoituspalveluja ei käytetä.
+
+## Mitä OBS tekee ja mitä StriimiLeiska
+
+OBS tekee kaiken kuvalle ja äänelle: lähetyksen, kamerat, mikserin, melunpoiston ja tallennuksen. StriimiLeiska ei tee näitä uudelleen. Se tuo sen, mitä OBS ei tiedä: Kickin tapahtumat, kartan, sään, sykkeen, tavoitteet, äänestykset ja subathon-kellon. OBS:stä ohjataan vain sitä, mikä pitää onnistua puhelimella kesken kävelyn: lähetys päälle ja pois, mikin mykistys ja jumiin jääneen puhelimen kuvan uudelleenkäynnistys (`!fix`).
+
+## Äänet
+
+Seuraajalle, tilaajalle, lahjatilaukselle, Kickseille, raidille ja tehtävälle tai uudelle tasolle voi valita oman äänen tai hiljaisuuden. Valinta tehdään asetussivulla, jossa äänen voi myös kuunnella. Omalla koneella valinta on asetuksissa kohdassa `sounds`: `kilahdus`, `kolikko`, `kassa`, `fanfaari`, `nousu`, `kumu` tai `off`, ja `volume` on 0–100. Äänet tehdään koodilla (`src/overlay/sounds.ts`), joten niissä ei ole tekijänoikeuksia.
+
+## Kokeile demoa
+
+Tarvitset [Node.js](https://nodejs.org/) -version 20.19 tai uudemman.
+
+```bash
+npm ci
+```
+
+```bash
+npm run demo
+```
+
+Ikkunaan tulostuu kolme osoitetta: OBS-lähde, esikatselu selaimeen ja ohjauspaneeli. Lisää ensimmäinen OBS:ään selainlähteeksi koossa 1920 x 1080.
+
+**Älä näytä osoitteita striimissä.** Niissä on avain. Jos avain vuotaa, sulje ohjelma, poista `data/secrets.json` (demossa `data/demo/secrets.json`) ja käynnistä uudelleen.
+
+## Komennot
+
+Sama lista on striimaajan näkymässä kohdassa **Kaikki komennot**. Vain striimaaja ja moderaattorit voivat käyttää komentoja. `!start`, `!live`, `!brb`, `!stop`, `!mute`, `!unmute` ja `!xp` ovat vain striimaajalla: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
+
+| Komento | Toiminta |
+|---|---|
+| `!addgoal Löydä korvapuusti` | Lisää tehtävän, enintään 20. Ruudulla näkyy viisi kerrallaan, ja pidempi lista vierii itse. |
+| `!tasks`, `!tasks hide` | Näyttää tehtävät 30 sekuntia tai piilottaa ne. Moderaattori voi näyttää ne uudelleen 5 minuutin päästä, striimaaja milloin vain. |
+| `!goal1done`, `!goal1undo`, `!goal1remove` | Merkitsee tehdyksi (+250 XP), peruu (ottaa XP:n pois) tai poistaa |
+| `!map hide`, `!map show` | Piilottaa tai näyttää kartan. Kaupunki, sää, kompassi ja nopeus näkyvät silti, mutta kompassi ja nopeus ovat nollassa. |
+| `!vote`, `!vote 60`, `!vote stop` | 1/2-äänestys |
+| `!poll Kysymys \| A \| B` | Polli, chat vastaa A, B, C |
+| `!start`, `!live`, `!brb`, `!stop` | Aloitus, kuva auki, tauko ja lopetus. Mikki on mykkä aina, kun kuva on piilossa. |
+| `!mute`, `!unmute` | Mikki mykäksi tai auki. Sama iso nappi on striimaajan näkymässä (näppäin M). Vaatii OBS-kytkennän. |
+| `!poll stop` | Lopettaa pollin |
+| `!health hide`, `!health show` | Piilottaa tai näyttää sykkeen ja askeleet |
+| `!subathon start`, `pause`, `resume`, `off`, `add 10` | Subathon-kello |
+| `!subs 68` | Asettaa subien määrän |
+| `!happyhour2`, `!happyhour off` | Tuplaa tuen tuoman subathon-ajan tunniksi |
+| `!xp 12000` | Vain striimaaja: asettaa XP:n kokonaismäärän, `!xp 0` nollaa |
+| `!cam` | Kehys toiselle kameralle oikeaan alakulmaan. Sama uudelleen poistaa. |
+| `!fix` | Vain OBS:n kanssa: käynnistää puhelimen kuvan ja äänen uudelleen, jos ääni jää jälkeen |
+| `!calm` | Piilottaa sivujen paneelit |
+| `!newstream` | Tyhjentää reitin, kärkilistat ja tehtävät |
+
+Polli ja 1/2-äänestys voivat olla auki yhtä aikaa: `1` ja `2` lasketaan 1/2-äänestykseen, kirjaimet A–E polliin. Kickin oma `/poll` tulee `!poll`-pollin tilalle.
+
+## Asetukset
+
+Kopioi `config.example.json` nimelle `config.json` ja käynnistä komennolla `npm start`.
+
+- `hiddenWidgets`: piilotettavat osat, esimerkiksi `["missions", "compass"]`. Nimet ovat kansioita paikassa `src/overlay/widgets`.
+- `startSeconds`, `endSeconds`: aloitus- ja lopetusruudun kesto
+- `obs`: lähetyksen ohjaus ja mykistys, katso [OHJE-STRIIMI.md](OHJE-STRIIMI.md)
+- `chatIgnore`: botit, joita ei lasketa kovimpiin chattaajiin
+- `theme`: `kyltti` (liikennekyltti, oletus), `peli` (tumma pelipaneeli) tai `yo`
+- `missions`: `command` (tehtävät näkyvät komennolla `!tasks`), `always` (aina), `subathon` (koko subathonin ajan) tai `off`
+- `feedSeconds`: kuinka kauan uusi tukija näkyy vasemmassa yläkulmassa (60 s, 0 = kunnes uudempi tulee)
+- `taskSeconds` ja `taskCooldownSeconds`: kuinka kauan `!tasks` näyttää listan (30 s) ja moderaattorin jäähy (300 s)
+- `xp`: XP:n määrät, katso alta
+- `subathon`: ajat sekunteina. Oletuksena 500 Kicksiä, subi ja lahjasubi tuovat kukin 5 minuuttia.
+- `map.enabled`: kartta on oletuksena pois. Se vaatii vähintään yhden alueen kohtaan `map.privacyZones`, esimerkiksi `{ "lat": 60.1, "lon": 24.9, "radiusM": 500 }`.
+
+## XP ja tasot
+
+| Tapahtuma | XP |
+|---|---|
+| 1 askel | 1 |
+| Suoritettu tehtävä | 250 |
+| 1 subi tai lahjasubi | 10 |
+| 100 Kicksiä | 2 |
+
+Taso 2 vaatii 1 000 XP:tä ja jokainen seuraava taso 500 enemmän kuin edellinen. XP säilyy striimistä toiseen, myös komennon `!newstream` jälkeen. Samat askeleet lasketaan vain kerran. Lopetusruudun XP on vain tältä striimiltä: ennen sitä kävellyt askeleet näkyvät tasossa, eivät siinä.
+
+Syke, askeleet ja nopeus ovat yhtenä boksina oikeassa alakulmassa, tai oikeassa yläkulmassa, kun subigoalia tai subathonia ei ole. Taso ja XP ovat viivana koko alareunan leveydellä. Vasemmassa yläkulmassa ovat kolme uusinta tukijaa. Nopeus lasketaan puhelimen viivästetystä sijainnista, joten piilotetulla alueella se on 0.
+
+## Syke ja askeleet
+
+Askeleet tulevat kellosta, joka laskee ne käden liikkeestä. Auto-, bussi- tai junamatka ei siis lisää askelia, vaikka puhelin liikkuu. Lopetusruudun matka lasketaan GPS:stä, ja siinä ovat yhdessä kävely, pyöräily ja kyydit.
+
+Ohje kellon kytkemiseen: [OHJE-ALYKELLO.md](OHJE-ALYKELLO.md).
+
+## Android-sovellus
+
+Kansiossa `android/`. Se lähettää sijainnin, akun, askeleet ja sykkeen näyttö kiinni ja avaa striimaajan näkymän. Avaimet ovat puhelimessa salattuina, yhteys on aina HTTPS, eikä sovelluksessa ole mainoksia, seurantaa tai Googlen palveluja. Kuvaa se ei lähetä: sen tekee striimisovellus.
+
+Oma APK: asenna JDK 21 ja Android SDK ja aja kansiossa `android`:
+
+```bash
+./gradlew testDebugUnitTest lintDebug assembleDebug
+```
+
+## Sijainnin turvallisuus
+
+Livesijainti on oikea riski. Lue tämä ennen kuin kytket kartan päälle.
+
+**Mitä suoja tekee**
+
+- Piilotetulla alueella koordinaatteja, reittiä ja nopeutta ei lähetetä overlayhin lainkaan. Kartta katoaa.
+- Striimin lähtöpaikka (koti, hotelli) piilotetaan itsestään, vaikka et olisi lisännyt sitä. Säde on valittavissa: kaupunki 400 m, haja-asutus 3 km.
+- Striimaajan näkymän napit **Kaupunki, 500 m** ja **Haja-asutus, 3 km** piilottavat nykyisen paikan heti ja poistavat jo näkyneen reitin sieltä.
+- Alueen keskipiste siirretään satunnaisesti, joten kotia ei voi laskea kohdasta, jossa kartta katoaa.
+- Kompassi ja nopeus näkyvät aina, mutta piilotetulla alueella molemmat ovat nollassa. Käännöksistä ja nopeudesta voisi muuten laskea reitin ovelle.
+- Sijainti näkyy oletuksena 120 sekunnin viiveellä.
+
+**Mitä se ei voi estää**
+
+- Kuva paljastaa usein enemmän kuin kartta: kadunnimet, talot ja näkymä ikkunasta. Käytä `!brb`-ruutua kodin lähellä.
+- Kaupunki ja sää näkyvät aina. Hyvin pienellä paikkakunnalla jo nimi voi riittää.
+- Sää- ja paikannimipalvelut (Open-Meteo, OpenStreetMap) saavat sijainnin noin kilometrin tarkkuudella.
+- Karttakuvat haetaan OpenFreeMapista, joten se näkee, mitä aluetta katsotaan.
+- Reitti poistuu 12 tunnin kuluttua viimeisestä sijainnista ohjelman ollessa käynnissä.
+
+## Muokkaaminen
+
+Widgetin voi poistaa poistamalla sen kansion. Tekoälyavustajan ohjeet ovat tiedostossa [CLAUDE.md](CLAUDE.md). Aja muutosten jälkeen:
+
+```bash
+npm run check
+```
+
+## Lisenssi
+
+Koodi on [MIT](LICENSE). Säätiedot: [Open-Meteo](https://open-meteo.com) (CC BY 4.0), ilmainen ei-kaupalliseen käyttöön. Karttatiedot ja paikannimet: © OpenMapTiles, © OpenStreetMap-tekijät. Fontti: Barlow Condensed (SIL OFL).

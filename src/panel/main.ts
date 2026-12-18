@@ -1,0 +1,180 @@
+import { COMMANDS } from '../core/commands';
+import type { Dashboard, PublicState } from '../core/types';
+import { connect } from '../overlay/connection';
+import { el, number } from '../overlay/ui';
+import './style.css';
+
+// Avain siirretään pois osoiteriviltä, jotta se ei näy ruutukaappauksessa.
+const fromHash = new URLSearchParams(location.hash.slice(1)).get('key');
+if (fromHash) {
+  sessionStorage.setItem('controlKey', fromHash);
+  history.replaceState(null, '', location.pathname);
+}
+const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+let state: PublicState | null = null, dash: Dashboard | null = null, online = false, shownChat = 0;
+let waiting: ReturnType<typeof setTimeout> | undefined;
+const socket = connect(sessionStorage.getItem('controlKey') ?? '', (m) => {
+  if (m.type === 'reply') { clearTimeout(waiting); $('reply').textContent = m.text; }
+  if (m.type === 'state') { state = m.state; render(); }
+  if (m.type === 'dash') { dash = m.dash; render(); chat(); tasks(); }
+  if (m.type === 'hello') {
+    if (m.role === 'overlay') $('status').textContent = 'Tämä on overlayn avain. Avaa paneeli paneelin osoitteesta.';
+    buttons(m.demo);
+  }
+}, (s) => {
+  online = s === 'open';
+  if (!online) render();
+  $('status').className = s;
+  $('status').textContent = s === 'open' ? 'Yhteydessä' : s === 'denied' ? 'Avain ei kelpaa, kopioi osoite uudelleen' : 'Yhteys poikki';
+});
+
+/** Kertoo aina, jos käsky ei mennyt perille. Muuten striimaaja luulisi esimerkiksi kartan olevan piilossa. */
+function send(m: { type: string; [k: string]: unknown }): boolean {
+  clearTimeout(waiting);
+  if (!online) { $('reply').textContent = 'EI MENNYT PERILLE: yhteys on poikki. Yritä hetken päästä uudelleen.'; return false; }
+  $('reply').textContent = 'Lähetetään…';
+  socket(m);
+  if (m.type === 'test') $('reply').textContent = '';
+  else waiting = setTimeout(() => { $('reply').textContent = 'EI VASTAUSTA: tarkista ruudulta, menikö käsky perille.'; }, 4000);
+  return true;
+}
+const command = (text: string) => send({ type: 'command', text });
+$('form').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const input = $<HTMLInputElement>('cmd');
+  const text = input.value.trim();
+  if (!text) return;
+  if (command(text.startsWith('!') ? text : `!${text}`)) input.value = '';
+});
+
+const toggleMic = () => { if (dash) command(dash.mic.manual ? '!unmute' : '!mute'); };
+$('mic').addEventListener('click', toggleMic);
+// Pikanäppäin tietokoneella, kun et ole kirjoittamassa.
+addEventListener('keydown', (e) => {
+  if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as Element).closest?.('input, textarea')) toggleMic();
+});
+/** Iso nappi näyttää OBS:n vahvistaman tilan. Mykkä luvataan vain, kun OBS on sen vahvistanut. */
+/** Näkyy vain, kun kuva kulkee OBS:n kautta: muuten ei ole mitään käynnistettävää. */
+const fix = button('Korjaa ääni ja kuva', () => command('!fix'));
+fix.hidden = true;
+
+function renderMic(alarms: string[]) {
+  fix.hidden = dash!.mic.link !== 'ok';
+  const { manual, link, muted } = dash!.mic, want = state!.micMuted;
+  const level = !online || link !== 'ok' || muted === null ? 'unknown' : muted ? 'off' : 'on';
+  const now = { unknown: link === 'none' ? 'OBS puuttuu' : 'Ei vahvistettu', off: 'Mikki mykkä', on: 'Mikki auki' }[level];
+  $('mic').className = level;
+  $('mic').setAttribute('aria-pressed', String(manual));
+  $('mic').replaceChildren(el('b', '', now), el('span', '', link === 'none' ? 'Mikkiä ei voi ohjata' : manual ? 'Avaa painamalla' : want ? 'Aukeaa, kun kuva aukeaa' : 'Mykistä painamalla'));
+  if (want && link === 'none') alarms.push('Mykistä mikki itse, OBS puuttuu');
+  else if (want && level !== 'off') alarms.push('Mikki voi olla auki!');
+  else if (!want && level === 'off') alarms.push('Mikki on mykkä OBS:ssä');
+}
+
+/** Ruudun vaihto. Korostus tulee palvelimelta, joten se kertoo, mitä katsojat oikeasti näkevät. */
+for (const [scene, label, text] of [['start', 'Aloitus', '!start'], ['live', 'Live', '!live'], ['brb', 'Tauko', '!brb'], ['end', 'Lopetus', '!stop']] as const) {
+  const b = button(label, () => { if (scene !== 'end' || confirm('Lopetetaanko striimi? Lopetusruutu näkyy ensin kaksi minuuttia.')) command(text); });
+  b.dataset.scene = scene;
+  $('scenes').append(b);
+}
+
+for (const area of ['town', 'rural']) $(`hide${area}`).addEventListener('click', () => send({ type: 'hidehere', area }));
+$('help').append(
+  el('p', '', 'Komennot toimivat tässä ja Kickin chatissa. Chatissa niitä voivat käyttää vain striimaaja ja moderaattorit.'),
+  ...COMMANDS.map((g) => el('section', '', el('h3', '', g.group), el('dl', '', ...g.items.flatMap(([c, h]) => [el('dt', '', c), el('dd', '', h)])))));
+
+type Level = 'good' | 'warn' | 'bad' | 'idle';
+const PLACE: Record<Dashboard['location'], [string, Level]> = {
+  visible: ['Näkyy', 'warn'], private: ['Piilossa', 'good'], hidden: ['Piilossa', 'good'],
+  nosignal: ['Ei signaalia', 'idle'], off: ['Pois', 'idle'],
+};
+const ago = (at: number | null) => {
+  if (!at) return 'Ei yhteyttä';
+  const s = Math.max(0, (Date.now() - at) / 1000);
+  return s < 30 ? 'Kunnossa' : s < 3600 ? `${Math.max(1, Math.round(s / 60))} min sitten` : 'Yli tunti';
+};
+const link = (at: number | null, late: number): Level => (!at ? 'idle' : Date.now() - at > late ? 'bad' : 'good');
+
+/** Tiedot päivittyvät myös ilman uutta viestiä, jotta katkennut yhteys näkyy. */
+function render() {
+  if (!state || !dash) return;
+  const b = state.info.battery, k = dash.kick, alarms: string[] = [];
+  const tiles: [string, string, string, Level][] = [
+    ['Katsojat', k?.viewers != null ? number(k.viewers) : '–', !k ? 'Kick ei kytketty' : k.live ? 'Live' : 'Ei livenä', k?.live ? 'good' : 'idle'],
+    ['Tilaajat', k?.subs != null ? number(k.subs) : '–', state.goal ? `Subigoalissa ${number(state.goal.current)}` : 'Ei subigoalia', 'idle'],
+    ['Akku', b ? `${b.percent} %` : '–', !b ? 'Ei tietoa' : b.charging === null ? 'Laturi ei tiedossa' : b.charging ? 'Latautuu' : 'Ei laturissa', !b ? 'idle' : b.percent <= 20 || b.charging === false ? 'bad' : 'good'],
+    ['Kartta', PLACE[dash.location][0], dash.location === 'private' ? 'Suojattu alue' : dash.location === 'hidden' ? 'Piilotit itse' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
+    ['Puhelin', ago(dash.phoneAt), 'GPS ja akku', link(dash.phoneAt, 3 * 60_000)],
+    ['Kello', state.health.heartRate ? `${state.health.heartRate} bpm` : ago(dash.watchAt), 'Syke ja askeleet', link(dash.watchAt, 20 * 60_000)],
+    ['Kick', k ? (k.ok ? 'Kunnossa' : 'Ei vastaa') : '–', k?.lastAt ? `Tapahtuma ${Date.now() - k.lastAt < 60_000 ? 'äsken' : ago(k.lastAt)}` : 'Ei tapahtumia', !k ? 'idle' : k.ok ? 'good' : 'bad'],
+    ['Overlay', dash.overlays ? 'Auki' : 'Ei auki', dash.overlays > 1 ? `${dash.overlays} ikkunaa` : 'Striimin kuva', dash.overlays ? 'good' : 'bad'],
+    ['KickBot', ago(dash.botAt), 'Kick-pollit ja raidit', link(dash.botAt, 6 * 60_000)],
+  ];
+  const sub = state.subathon;
+  if (sub) {
+    const min = Math.max(0, Math.ceil((sub.pausedLeftMs ?? (sub.endsAt ?? 0) - Date.now()) / 60_000));
+    tiles.push(['Subathon', `${Math.floor(min / 60)} h ${min % 60} min`, sub.offline ? 'Seis, ei livenä' : sub.pausedLeftMs !== null ? 'Tauolla' : 'Käynnissä', sub.offline ? 'bad' : sub.pausedLeftMs !== null ? 'warn' : 'good']);
+    if (sub.offline) alarms.push('Ei livenä, subathon seis');
+  }
+  if (!online) alarms.push('Yhteys poikki, tiedot ovat vanhoja');
+  if (b && b.percent <= 20 && b.charging !== true) alarms.push(`Akku ${b.percent} %, kytke laturi`);
+  if (dash.phoneAt && Date.now() - dash.phoneAt > 3 * 60_000) alarms.push('Puhelimen sijainti katkesi');
+  renderMic(alarms);
+  for (const x of $('scenes').children as HTMLCollectionOf<HTMLElement>) x.setAttribute('aria-pressed', String(x.dataset.scene === state.scene));
+  $('tiles').replaceChildren(...tiles.map(([name, value, note, level]) => el('div', `tile ${level}`, el('span', '', name), el('b', value.length > 10 ? 'long' : '', value), el('small', '', note))));
+  const text = alarms.join('|');
+  if ($('alarms').dataset.text !== text) { $('alarms').dataset.text = text; $('alarms').replaceChildren(...alarms.map((a) => el('p', '', a))); }
+}
+setInterval(render, 5000);
+
+/** Striimaaja näkee tehtävät aina, vaikka lista olisi piilossa katsojilta. */
+let shownTasks = '';
+function tasks() {
+  const key = JSON.stringify(dash!.missions);
+  if (key === shownTasks) return;
+  shownTasks = key;
+  $('todo').hidden = !dash!.missions.length;
+  $('todo').querySelector('ol')!.replaceChildren(...dash!.missions.map((m) =>
+    el('li', m.done ? 'done' : '', el('b', '', String(m.id)), el('span', '', m.text), button(m.done ? 'Peru' : 'Tehty', () => command(`!goal${m.id}${m.done ? 'undo' : 'done'}`)))));
+}
+
+function chat() {
+  const lines = dash!.chat, last = lines.at(-1)?.id ?? 0;
+  if (last === shownChat) return;
+  const list = $('chat');
+  // Jos luet vanhoja viestejä, lista ei hyppää alas.
+  const atEnd = list.scrollHeight - list.scrollTop - list.clientHeight < 40;
+  list.replaceChildren(...lines.map((l) => el('li', l.role, el('b', '', l.name), ` ${l.text}`)));
+  shownChat = last;
+  if (atEnd) list.scrollTop = list.scrollHeight;
+}
+
+const GROUPS: [string, [string, string][]][] = [
+  ['Kartta ja ruutu', [['Piilota kartta', '!map hide'], ['Näytä kartta', '!map show'], ['Piilota syke', '!health hide'], ['Näytä syke', '!health show'], ['Toinen kamera', '!cam'], ['Rauhallinen tila', '!calm']]],
+  ['Tehtävät ruudulla', [['Näytä', '!tasks'], ['Piilota', '!tasks hide']]],
+  ['Äänestykset', [['1/2-äänestys', '!vote'], ['Lopeta 1/2', '!vote stop'], ['Lopeta polli', '!poll stop']]],
+  ['Subathon', [['Aloita', '!subathon start'], ['Tauko', '!subathon pause'], ['Jatka', '!subathon resume'], ['+10 min', '!subathon add 10'], ['Happy hour x2', '!happyhour2'], ['Happy hour pois', '!happyhour off'], ['Pois', '!subathon off']]],
+];
+const DEMO: [string, string][] = [['Seuraaja', 'follow'], ['Subi', 'sub'], ['10 lahjasubia', 'gift'], ['Raidi', 'raid'], ['Kicksit', 'kicks'], ['Kick-polli', 'kickpoll']];
+const DEMO_COMMANDS: [string, string][] = [['Nollaa XP', '!xp 0'], ['Polli', '!poll Minne seuraavaksi? | Kauppahalli | Satama | Suomenlinna']];
+
+function button(label: string, run: () => void) {
+  const b = el('button', '', label);
+  b.addEventListener('click', run);
+  return b;
+}
+function buttons(demo: boolean) {
+  const group = (title: string, items: [string, () => void][]) => {
+    const section = document.createElement('section'), h = document.createElement('h2');
+    h.textContent = title;
+    section.append(h, ...items.map(([label, run]) => button(label, run)));
+    return section;
+  };
+  const groups = GROUPS.map(([t, items]) => group(t, items.map(([l, c]) => [l, () => command(c)])));
+  groups[0]!.append(fix, button('Poista suojat', () => { if (confirm('Poistetaanko itse piilotetut paikat? Kartta voi taas näyttää ne.')) send({ type: 'showplaces' }); }));
+  if (demo) groups.push(group('Demo', [
+    ...DEMO.map(([l, name]): [string, () => void] => [l, () => send({ type: 'test', name })]),
+    ...DEMO_COMMANDS.map(([l, c]): [string, () => void] => [l, () => command(c)]),
+  ]));
+  $('groups').replaceChildren(...groups);
+}

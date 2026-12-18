@@ -1,0 +1,273 @@
+import type { Config } from './config';
+import type { MapState, Point } from './types';
+
+const EARTH = 6_371_000;
+const rad = (d: number) => (d * Math.PI) / 180;
+
+export function distanceM(a: Point, b: Point): number {
+  const dLat = rad(b[1] - a[1]);
+  const dLon = rad(b[0] - a[0]);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a[1])) * Math.cos(rad(b[1])) * Math.sin(dLon / 2) ** 2;
+  return 2 * EARTH * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+export function bearing(a: Point, b: Point): number {
+  const dLon = rad(b[0] - a[0]);
+  const y = Math.sin(dLon) * Math.cos(rad(b[1]));
+  const x = Math.cos(rad(a[1])) * Math.sin(rad(b[1])) - Math.sin(rad(a[1])) * Math.cos(rad(b[1])) * Math.cos(dLon);
+  return ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
+}
+
+export interface LocationSave {
+  seeds: [number, number][];
+  hidden: boolean;
+  route: Point[][];
+  pins: { point: Point }[];
+  /** Koko matka metreinä kulkutavasta riippumatta */
+  distance: number;
+  lastAt: number;
+  /** Itse lisätyt ja striimin alussa automaattisesti piilotetut paikat */
+  safe?: { point: Point; radiusM: number; seed: [number, number]; at: number; auto: boolean }[];
+  /** Milloin puhelimesta kuultiin viimeksi. Pitkä tauko tarkoittaa uutta lähtöpaikkaa. */
+  heardAt?: number;
+  /** Striimi alkoi ilman tuoretta sijaintia: seuraava sijainti piilotetaan lähtöpaikkana */
+  hideNext?: boolean;
+}
+
+const MIN_MOVE_M = 6; // pienempi liike on GPS-kohinaa
+const MAX_JUMP_M = 500; // isompi hyppy katkaisee reittiviivan
+const MAX_POINTS = 2000;
+const SPEED_WINDOW_MS = 20_000;
+const SPEED_MAX_GAP_MS = 3 * 60_000;
+const SPEED_STOPPED_MS = 60_000;
+const SPEED_HIDE_MS = 10 * 60_000;
+const MAX_KMH = 400; // isompi on GPS-hyppy
+const ROUTE_TTL_MS = 12 * 3600_000;
+/** Haja-asutusalueella talo voi olla ainoa lähimailla, joten alue on paljon suurempi. */
+export const SAFE_RADIUS_M = { town: 500, rural: 3000 };
+const SAFE_AUTO_TTL_MS = 36 * 3600_000;
+const MAX_SAFE = 30;
+const NEW_START_MS = 2 * 3600_000;
+const FRESH_MS = 10 * 60_000;
+/** Striimi loppuu usein kotiin tai hotelliin, joten lopetuspaikka piilotetaan aina vähintään näin laajalta. */
+const END_RADIUS_M = 500;
+
+/**
+ * Ainoa paikka, jonka läpi sijainti pääsee overlayhin.
+ * Järjestys on tärkeä: piilotus, viive, yksityisyysalue, pyöristys.
+ */
+export class LocationGate {
+  private pending: { point: Point; at: number }[] = [];
+  private current: Point | null = null;
+  /** Viivästetty paikka kaupunkia ja säätä varten, myös yksityisyysalueella. Ei koskaan overlayhin tai paneeliin. */
+  private area: Point | null = null;
+  private heading = 0;
+  private track: { point: Point; at: number }[] = [];
+  private kmh = 0;
+  private broken = true;
+  private save: LocationSave;
+  /** Viivästämätön paikka. Vain piilotusta varten: ei tallenneta eikä näytetä missään. */
+  private raw: { point: Point; at: number } | null = null;
+  /** Lopetusruutu: reitti ei enää kasva, joten kotimatka ei näy. */
+  frozen = false;
+
+  constructor(private cfg: Config['map'], saved: LocationSave | undefined, private random: () => number) {
+    this.save = saved ?? { seeds: [], hidden: false, route: [], pins: [], distance: 0, lastAt: 0 };
+    while (this.save.seeds.length < cfg.privacyZones.length) this.save.seeds.push([random(), random()]);
+  }
+
+  get hidden() { return this.save.hidden; }
+  get distanceM() { return this.save.distance; }
+  toJSON() { return this.save; }
+
+  setHidden(hidden: boolean) {
+    this.save.hidden = hidden;
+    // Piilotuksen aikaista liikettä ei näytetä jälkikäteenkään.
+    this.pending = [];
+    this.cut();
+  }
+
+  reset() {
+    this.save = { ...this.save, route: [], pins: [], distance: 0 };
+    this.pending = [];
+    this.cut();
+  }
+
+  private cut() { this.current = null; this.broken = true; this.track = []; this.kmh = 0; }
+
+  /** Nopeus pelkkänä lukuna samoista viivästetyistä pisteistä kuin kartta. Piilossa ja yksityisyysalueella null. */
+  speedKmh(now: number): number | null {
+    const last = this.track.at(-1);
+    if (!last || this.save.hidden) return null;
+    const age = now - this.cfg.delaySeconds * 1000 - last.at;
+    if (age > SPEED_HIDE_MS) return null;
+    // Puhelin lähettää harvoin, kun se on paikallaan.
+    return age > SPEED_STOPPED_MS ? 0 : this.kmh;
+  }
+
+  private measure(point: Point, at: number) {
+    this.track = this.track.filter((t, i, all) => at - t.at <= SPEED_WINDOW_MS || (i === all.length - 1 && at - t.at <= SPEED_MAX_GAP_MS));
+    const first = this.track[0];
+    this.track.push({ point, at });
+    const seconds = first ? (at - first.at) / 1000 : 0;
+    if (!first || seconds < 1) return;
+    const kmh = (distanceM(first.point, point) / seconds) * 3.6;
+    if (kmh > MAX_KMH) { this.track = [{ point, at }]; return; }
+    // Alle 1 km/h on GPS-kohinaa.
+    this.kmh = kmh < 1 ? 0 : kmh < 10 ? Math.round(kmh * 10) / 10 : Math.round(kmh);
+  }
+
+  /**
+   * Alueen keskipistettä siirretään satunnaisesti ja sädettä kasvatetaan saman verran.
+   * Oikea alue peittyy aina kokonaan, mutta reitin katkeamiskohdista ei voi laskea kodin paikkaa.
+   */
+  isPrivate(p: Point): boolean {
+    return this.cfg.privacyZones.some((z, i) => inZone([z.lon, z.lat], z.radiusM, this.save.seeds[i] ?? [0, 0], p))
+      || (this.save.safe ?? []).some((z) => inZone(z.point, z.radiusM, z.seed, p));
+  }
+
+  get safePlaces() { return (this.save.safe ?? []).filter((z) => !z.auto).length; }
+  clearSafePlaces() { this.save.safe = (this.save.safe ?? []).filter((z) => z.auto); }
+
+  /** Piilottaa paikan, jossa puhelin on nyt. Palauttaa false, jos tuoretta sijaintia ei ole. */
+  hideHere(now: number, auto: boolean, area: keyof typeof SAFE_RADIUS_M = 'town'): boolean {
+    const radiusM = auto ? this.cfg.startZoneM : SAFE_RADIUS_M[area];
+    if (!radiusM) return false;
+    if (!this.raw || now - this.raw.at > FRESH_MS) { if (auto) this.save.hideNext = true; return false; }
+    this.hideAt(this.raw.point, radiusM, now, auto);
+    return true;
+  }
+
+  /** Striimi loppuu: lopetuspaikka pois kartalta, vaikka sitä ei olisi lisätty asetuksiin tai GPS olisi jo hiljaa. */
+  finish(now: number) {
+    const last = this.raw?.point ?? this.save.route.at(-1)?.at(-1);
+    if (last) this.hideAt(last, Math.max(END_RADIUS_M, this.cfg.startZoneM), now, true);
+    this.cut();
+  }
+
+  private hideAt(point: Point, radiusM: number, now: number, auto: boolean) {
+    const zone = { point, radiusM, seed: [this.random(), this.random()] as [number, number], at: now, auto };
+    const all = [...(this.save.safe ?? []), zone];
+    // Automaattiset piilotukset eivät saa syrjäyttää striimaajan itse lisäämiä.
+    this.save.safe = [...all.filter((z) => !z.auto).slice(-MAX_SAFE), ...all.filter((z) => z.auto).slice(-MAX_SAFE)];
+    // Myös jo näkynyt reitti poistetaan alueelta.
+    const route: Point[][] = [];
+    for (const line of this.save.route) {
+      let part: Point[] = [];
+      for (const p of line) if (this.isPrivate(p)) { if (part.length) route.push(part); part = []; } else part.push(p);
+      if (part.length) route.push(part);
+    }
+    this.save.route = route;
+    this.save.pins = this.save.pins.filter((p) => !this.isPrivate(p.point));
+    if (this.current && this.isPrivate(this.current)) this.cut();
+    else this.broken = true;
+  }
+
+  /** Striimaajalle kerrottava tila. Ei sisällä koordinaatteja. */
+  status(now: number): 'off' | 'hidden' | 'nosignal' | 'private' | 'visible' {
+    if (!this.cfg.enabled) return 'off';
+    if (this.save.hidden) return 'hidden';
+    if (!this.raw || now - this.raw.at > FRESH_MS) return 'nosignal';
+    return this.isPrivate(this.raw.point) ? 'private' : 'visible';
+  }
+  /** Vain sää- ja paikannimipalvelulle, joka pyöristää tämän noin kilometriin. */
+  get areaPoint() { return this.area; }
+  /**
+   * Kompassi näkyy aina, mutta kun kartta on piilossa, suunta on 0 astetta.
+   * Käännöksistä ja ajasta voisi muuten laskea reitin kotiin.
+   */
+  get publicHeading() { return !this.cfg.enabled ? null : this.current && !this.save.hidden ? this.heading : 0; }
+  get heardAt() { return this.raw?.at ?? null; }
+
+  push(lat: number, lon: number, now: number) {
+    if (!this.cfg.enabled) return;
+    if (!Number.isFinite(lat) || !Number.isFinite(lon) || Math.abs(lat) > 90 || Math.abs(lon) > 180) return;
+    this.raw = { point: [lon, lat], at: now };
+    // Ensimmäinen paikka tauon jälkeen on yleensä koti tai majoitus.
+    const newStart = now - (this.save.heardAt ?? -Infinity) > NEW_START_MS && !this.isPrivate(this.raw.point);
+    if (newStart || this.save.hideNext) this.hideHere(now, true);
+    this.save.hideNext = false;
+    this.save.heardAt = now;
+    if (this.save.hidden) return;
+    // Viive lasketaan hubin kellosta. Puhelimen väärä kello ei saa ohittaa viivettä.
+    this.pending.push({ point: [lon, lat], at: now });
+    if (this.pending.length > 5000) this.pending.shift();
+  }
+
+  tick(now: number) {
+    if (this.save.lastAt && now - this.save.lastAt > ROUTE_TTL_MS && this.save.route.length) this.reset();
+    if (this.save.safe?.some((z) => z.auto && now - z.at > SAFE_AUTO_TTL_MS)) this.save.safe = this.save.safe.filter((z) => !z.auto || now - z.at <= SAFE_AUTO_TTL_MS);
+    const limit = now - this.cfg.delaySeconds * 1000;
+    while (this.pending[0] && this.pending[0].at <= limit) { const p = this.pending.shift()!; this.release(p.point, p.at, now); }
+  }
+
+  private release(raw: Point, at: number, now: number) {
+    this.area = raw;
+    if (this.frozen || this.isPrivate(raw)) return this.cut();
+    this.measure(raw, at);
+    const f = 10 ** this.cfg.decimals;
+    const p: Point = [Math.round(raw[0] * f) / f, Math.round(raw[1] * f) / f];
+    this.save.lastAt = now;
+    if (this.current) {
+      const d = distanceM(this.current, p);
+      if (d < MIN_MOVE_M) return;
+      if (d > MAX_JUMP_M) this.broken = true;
+      else {
+        this.heading = Math.round(bearing(this.current, p));
+        this.save.distance += d;
+      }
+    }
+    if (this.broken) { this.save.route.push([]); this.broken = false; }
+    this.save.route.at(-1)!.push(p);
+    this.current = p;
+    let total = this.save.route.reduce((n, s) => n + s.length, 0);
+    while (total-- > MAX_POINTS) {
+      this.save.route[0]!.shift();
+      if (!this.save.route[0]!.length) this.save.route.shift();
+    }
+  }
+
+  addPin() {
+    if (this.current && !this.save.hidden) {
+      this.save.pins.push({ point: this.current });
+      if (this.save.pins.length > 500) this.save.pins.shift();
+    }
+  }
+
+  publicMap(): MapState {
+    if (!this.cfg.enabled || this.save.hidden) return { position: null, route: [], pins: [] };
+    return {
+      position: this.current && { point: this.current, heading: this.heading },
+      route: this.save.route,
+      pins: this.save.pins,
+    };
+  }
+}
+
+function inZone(center: Point, radiusM: number, [a, d]: [number, number], p: Point) {
+  const shift = radiusM * (0.2 + 0.3 * d);
+  const angle = a * 2 * Math.PI;
+  const lat = center[1] + ((shift * Math.cos(angle)) / EARTH) * (180 / Math.PI);
+  const lon = center[0] + ((shift * Math.sin(angle)) / (EARTH * Math.cos(rad(center[1])))) * (180 / Math.PI);
+  return distanceM([lon, lat], p) <= radiusM + shift + 10;
+}
+
+const num = (v: unknown, min: number, max: number) => (typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max ? v : undefined);
+
+/** Puhelimen viesti: oma sivu { lat, lon, battery } tai OwnTracks { _type: "location", lat, lon, batt, bs, tst } */
+export function parsePhone(body: unknown, now: number) {
+  if (!body || typeof body !== 'object') return null;
+  const b = body as Record<string, unknown>;
+  if (b._type !== undefined && b._type !== 'location') return null;
+  const lat = num(b.lat, -90, 90), lon = num(b.lon, -180, 180);
+  if (lat === undefined || lon === undefined) return null;
+  // OwnTracks lähettää katkon jälkeen vanhat paikat kerralla. Ne sotkisivat nopeuden ja reitin.
+  const sent = num(b.tst, 0, 1e11);
+  if (sent !== undefined && now - sent * 1000 > 2 * 60_000) return null;
+  // Hyvin epätarkka paikka (esim. mastosta) hyppisi kartalla.
+  if ((num(b.acc, 0, 1e7) ?? 0) > 200) return null;
+  const battery = num(b.battery, 0, 100) ?? num(b.batt, 0, 100);
+  // Jos laturia ei tiedetä, sitä ei arvata.
+  const charging = typeof b.charging === 'boolean' ? b.charging : b.bs === 1 ? false : b.bs === 2 || b.bs === 3 ? true : undefined;
+  return { lat, lon, ...(battery === undefined ? {} : { battery }), ...(charging === undefined ? {} : { charging }) };
+}

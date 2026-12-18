@@ -1,0 +1,164 @@
+import type { Engine } from '../core/engine';
+import { parseHealth } from '../core/health';
+import { parsePhone } from '../core/location';
+import { clean } from '../core/text';
+import { parseKickbot } from '../kick/kickbot';
+import type { Dashboard, Effect } from '../core/types';
+import type { MicReport } from './obs';
+
+export type ClientRole = 'overlay' | 'control' | 'sensor';
+export interface Socket { send(text: string): void; close(code: number, reason: string): void }
+interface Client { socket: Socket; role: ClientRole; state: string; map: string; dash: string; mic: MicReport | null }
+
+const AUTH_TIMEOUT_MS = 5000;
+const MESSAGES_PER_SECOND = 20;
+
+export interface RoomOptions {
+  /** Funktio, koska pilvessä moottori vaihtuu, kun asetuksia muutetaan. */
+  engine: () => Engine;
+  role: (key: unknown) => ClientRole | null;
+  /** Kickin tila striimaajan näkymään */
+  kick?: () => Dashboard['kick'];
+  /** Tietokoneen hubin oma OBS-yhteys. Pilvessä tieto tulee overlaylta. */
+  mic?: () => MicReport | null;
+  /** Vain demotilassa: paneelin testinapit */
+  onTest?: (name: string, now: number) => void;
+}
+
+/** Yhteydet ja oikeudet. Sama koodi omalla koneella ja pilvessä. */
+export class Room {
+  private clients = new Set<Client>();
+  private botAt: number | null = null;
+  constructor(private o: RoomOptions) {}
+
+  private input(e: object, now: number) {
+    return this.o.engine().handle({ id: crypto.randomUUID(), source: 'panel', ...e } as never, now);
+  }
+  health(body: unknown, now: number) {
+    const h = parseHealth(body, now);
+    if (h) this.input({ type: 'health', ...h }, now);
+  }
+  phone(body: unknown, now: number) {
+    const p = parsePhone(body, now);
+    if (p) this.input({ type: 'location', ...p }, now);
+  }
+
+  /** KickBotin widget: vain polli ja raidi. Palauttaa virheen tai null. */
+  bot(body: unknown, now: number): string | null {
+    const r = parseKickbot(body, now);
+    if ('error' in r) return r.error;
+    this.botAt = now;
+    if (r.event) { this.o.engine().tick(now); this.o.engine().handle(r.event, now); }
+    return null;
+  }
+
+  /** `allow` rajaa roolit, esimerkiksi tunnelista kelpaa vain anturi. */
+  join(socket: Socket, allow: (role: ClientRole) => boolean = () => true) {
+    let client: Client | null = null;
+    let open = true;
+    let second = 0, count = 0;
+    const close = (code: number, reason: string) => { if (open) { closed(); socket.close(code, reason); } };
+    const timer = setTimeout(() => close(4001, 'auth'), AUTH_TIMEOUT_MS);
+    const closed = () => { open = false; clearTimeout(timer); if (client) { this.clients.delete(client); this.checkObs(); } };
+
+    const message = (data: string) => {
+      if (!open) return;
+      const now = Date.now();
+      const s = Math.floor(now / 1000);
+      if (s !== second) { second = s; count = 0; }
+      if (++count > MESSAGES_PER_SECOND) return close(4008, 'rate');
+      let msg: Record<string, unknown>;
+      try {
+        const parsed: unknown = data.length > 4096 ? null : JSON.parse(data);
+        if (!parsed || typeof parsed !== 'object') throw new Error();
+        msg = parsed as Record<string, unknown>;
+      } catch { return close(4002, 'format'); }
+
+      if (!client) {
+        const role = msg.type === 'auth' ? this.o.role(msg.key) : null;
+        if (!role || !allow(role)) return close(4001, 'auth');
+        clearTimeout(timer);
+        client = { socket, role, state: '', map: '', dash: '', mic: null };
+        socket.send(JSON.stringify({ type: 'hello', role, demo: !!this.o.onTest }));
+        this.clients.add(client);
+        this.push(client, now);
+        return;
+      }
+      if (client.role === 'sensor') {
+        if (msg.type === 'health') this.health(msg, now);
+        if (msg.type === 'location') this.phone(msg, now);
+        return;
+      }
+      // Overlay-avain on vain katseluun: sillä ei voi ohjata mitään. Se saa vain kertoa, mitä OBS vastasi mykistykseen.
+      if (client.role === 'overlay' && msg.type === 'mic') {
+        client.mic = { ok: msg.ok === true, muted: typeof msg.muted === 'boolean' ? msg.muted : null };
+        return this.broadcast(now);
+      }
+      if (client.role !== 'control') return;
+      if (msg.type === 'command' && typeof msg.text === 'string') {
+        const reply = this.input({ type: 'chat', text: clean(msg.text, 300), user: { id: 'owner', name: 'Paneeli', role: 'owner' } }, now);
+        socket.send(JSON.stringify({ type: 'reply', text: reply ?? 'Tuntematon komento' }));
+      } else if (msg.type === 'hidehere' || msg.type === 'showplaces') {
+        // Ei chat-komentona: "olen kotona" ei kuulu julkiseen chattiin.
+        const gate = this.o.engine().location;
+        const area = msg.area === 'rural' ? 'rural' : 'town';
+        const text = msg.type === 'showplaces' ? (gate.clearSafePlaces(), 'Itse piilotetut paikat poistettu')
+          : gate.hideHere(now, false, area) ? `Paikka piilotettu vähintään ${area === 'rural' ? '3 kilometrin' : '500 metrin'} säteellä, ja reitti poistettu alueelta`
+            : this.o.engine().config.map.enabled ? 'Puhelimelta ei ole tuoretta sijaintia. Piilota kartta varmuuden vuoksi: !map hide' : 'Kartta on pois päältä asetuksissa, joten sijaintia ei näytetä';
+        socket.send(JSON.stringify({ type: 'reply', text }));
+      } else if (msg.type === 'test' && typeof msg.name === 'string') this.o.onTest?.(msg.name, now);
+      else return;
+      this.broadcast(now);
+    };
+    return { message, closed };
+  }
+
+  /** Anturi ei saa koskaan tilaa eikä sijaintia. */
+  private watchers() { return [...this.clients].filter((c) => c.role !== 'sensor'); }
+  get empty() { return this.clients.size === 0; }
+
+  private push(c: Client, now: number, state = JSON.stringify(this.o.engine().publicState(now)), map = JSON.stringify(this.o.engine().publicMap())) {
+    if (c.role === 'sensor') return;
+    if (state !== c.state) { c.state = state; c.socket.send(`{"type":"state","state":${state}}`); }
+    if (map !== c.map) { c.map = map; c.socket.send(`{"type":"map","map":${map}}`); }
+    if (c.role !== 'control') return;
+    const dash = JSON.stringify(this.dashboard(now));
+    if (dash !== c.dash) { c.dash = dash; c.socket.send(`{"type":"dash","dash":${dash}}`); }
+  }
+  /** Vahvistus kelpaa vain, jos kukaan ei ilmoita mikin olevan auki. */
+  private mic(): Dashboard['mic'] {
+    const manual = this.o.engine().micManual;
+    const all = [this.o.mic?.() ?? null, ...[...this.clients].map((c) => c.mic)].filter((m) => m !== null);
+    if (!all.length) return { manual, link: 'none', muted: null };
+    const good = all.filter((m) => m.ok);
+    if (!good.length) return { manual, link: 'error', muted: null };
+    return { manual, link: 'ok', muted: good.some((m) => m.muted === false) ? false : good.some((m) => m.muted === null) ? null : true };
+  }
+
+  private dashboard(now: number): Dashboard {
+    // Aika kymmenen sekunnin tarkkuudella, jotta viesti ei muutu joka hetki.
+    const round = (t: number | null) => t && Math.floor(t / 10_000) * 10_000;
+    const d = this.o.engine().dashboard(now), kick = this.o.kick?.() ?? null;
+    return {
+      ...d, mic: this.mic(), phoneAt: round(d.phoneAt), watchAt: round(d.watchAt), botAt: round(this.botAt), kick: kick && { ...kick, lastAt: round(kick.lastAt) },
+      overlays: [...this.clients].filter((c) => c.role === 'overlay').length,
+    };
+  }
+
+  private checkObs() { this.o.engine().obsLinked = this.mic().link === 'ok'; }
+
+  broadcast(now: number) {
+    this.checkObs();
+    const watchers = this.watchers();
+    if (!watchers.length) return;
+    const state = JSON.stringify(this.o.engine().publicState(now));
+    const map = JSON.stringify(this.o.engine().publicMap());
+    for (const c of watchers) this.push(c, now, state, map);
+  }
+  effect(effect: Effect) {
+    const s = JSON.stringify({ type: 'effect', effect });
+    for (const c of this.watchers()) c.socket.send(s);
+  }
+  /** Avainten vaihto katkaisee vanhat yhteydet. */
+  kick() { for (const c of [...this.clients]) { this.clients.delete(c); c.socket.close(4001, 'auth'); } }
+}

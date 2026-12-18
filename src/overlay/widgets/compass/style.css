@@ -1,0 +1,11 @@
+/* Koko ruudun levyinen nauha yläreunassa. Muut yläreunan osat alkavat muuttujasta --top. */
+.compass-strip { position: absolute; left: 0; right: 0; top: 0; height: 56px; color: #fff; }
+.window { position: absolute; inset: 0; overflow: hidden; background: var(--strip); border-bottom: 3px solid var(--rim); }
+.tape { position: absolute; left: 50%; top: 0; height: 100%; transition: transform .9s linear; }
+.tape span { position: absolute; top: 0; height: 100%; width: 70px; margin-left: -35px; display: grid; place-items: center; font-weight: 700; line-height: 1; }
+.tape .number { font-size: 27px; color: var(--dim); }
+.tape .name { font-size: 36px; }
+.tape .main { font-size: 46px; color: var(--hi); }
+.tape .tick::after { content: ''; width: 3px; height: 16px; background: #fff; opacity: .6; }
+/* Asteluku on rivin keskellä nauhan päällä */
+.degrees { position: absolute; left: 50%; top: 0; width: 124px; height: 56px; margin-left: -62px; display: grid; place-items: center; font-size: 42px; line-height: 1; background: var(--hi); color: var(--on-hi); clip-path: polygon(0 0, 100% 0, 88% 100%, 12% 100%); }

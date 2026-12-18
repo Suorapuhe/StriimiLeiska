@@ -1,0 +1,208 @@
+import type { Config, SoundName } from '../core/config';
+import { play, SOUNDS } from '../overlay/sounds';
+import { el } from '../overlay/ui';
+import '../panel/style.css';
+import './style.css';
+
+interface Me { state: 'in'; name: string; keys: { overlay: string; control: string; sensor: string; bot: string }; config: Config }
+type Reply = Me | { state: 'out' } | { state: 'setup'; missing: string[]; callback: string; webhook: string };
+
+const app = document.getElementById('app')!, message = document.getElementById('message')!;
+const say = (t: string) => { message.textContent = t; };
+const button = (label: string, run: () => void, kind = '') => {
+  const b = el('button', kind, label);
+  b.type = 'button';
+  b.addEventListener('click', run);
+  return b;
+};
+async function post<T>(path: string, body: object = {}): Promise<T> {
+  const r = await fetch(`/api/me/${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+  if (r.status === 401) { location.reload(); throw new Error('Kirjaudu uudelleen'); }
+  const data = (await r.json()) as T & { error?: string };
+  if (!r.ok) throw new Error(data.error ?? `Virhe ${r.status}`);
+  return data;
+}
+const attempt = (f: () => Promise<void>) => () => { f().catch((e: Error) => say(e.message)); };
+
+const ERRORS: Record<string, string> = {
+  kirjautuminen: 'Kirjautuminen keskeytyi. Yritä uudelleen.', kick: 'Kick ei vahvistanut kirjautumista. Tarkista Client ID, Client Secret ja Redirect URL.',
+  kanava: 'Tämä Kick-kanava ei ole sallittujen listalla (ALLOWED_CHANNELS).',
+};
+
+/** Osoitteessa on avain, joten se näytetään vain pyydettäessä. */
+function secret(title: string, help: string, value: string | (() => string), ...extra: HTMLElement[]) {
+  const url = () => (typeof value === 'string' ? value : value());
+  const shown = el('code', '', '•'.repeat(24));
+  let open = false;
+  return el('section', 'secret', el('h3', '', title), el('p', '', help), ...extra, shown, el('div', 'line',
+    button('Kopioi', () => { void navigator.clipboard.writeText(url()).then(() => say(`Kopioitu: ${title}`), () => say('Kopiointi ei onnistunut. Näytä osoite ja kopioi käsin.')); }),
+    button('Näytä', () => { open = !open; shown.textContent = open ? url() : '•'.repeat(24); }, 'quiet')));
+}
+
+function field(label: string, input: HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement, help = '') {
+  return el('label', 'field', el('span', '', label), input, ...(help ? [el('small', '', help)] : []));
+}
+function numberInput(value: number, min: number, max: number) {
+  const i = el('input');
+  i.type = 'number'; i.min = String(min); i.max = String(max); i.step = 'any'; i.required = true; i.value = String(value);
+  return i;
+}
+function select(value: string, options: [string, string][]) {
+  const s = el('select');
+  for (const [v, t] of options) { const o = el('option', '', t); o.value = v; s.append(o); }
+  s.value = value;
+  return s;
+}
+
+function settings(c: Config) {
+  const theme = select(c.theme, [['kyltti', 'Liikennekyltti'], ['peli', 'Tumma pelipaneeli'], ['yo', 'Yö']]);
+  const goals = el('textarea');
+  goals.rows = 3;
+  goals.value = c.goals.map((g) => `${g.target} ${g.label}`).join('\n');
+  const missions = select(c.missions, [['command', 'Komennolla !tasks'], ['always', 'Aina'], ['subathon', 'Koko subathonin ajan'], ['off', 'Ei koskaan']]);
+  const feedTime = numberInput(c.feedSeconds, 0, 3600);
+  const taskTime = numberInput(c.taskSeconds, 5, 600), taskWait = numberInput(c.taskCooldownSeconds / 60, 0, 120);
+  const hours = numberInput(c.subathon.startSeconds / 3600, 0, 24), subMin = numberInput(c.subathon.subSeconds / 60, 0, 1440), giftMin = numberInput(c.subathon.giftSeconds / 60, 0, 1440);
+  const kicks = numberInput(c.subathon.kicksStep, 1, 1e6), kicksMin = numberInput(c.subathon.kicksStepSeconds / 60, 0, 1440);
+  const delay = numberInput(c.map.delaySeconds, 0, 86_400);
+
+  const near: [string, string][] = [['400', 'Kaupunki, 400 m'], ['1000', 'Taajama, 1 km'], ['3000', 'Haja-asutus, 3 km'], ['5000', 'Hyvin harva asutus, 5 km']];
+  if (!near.some(([v]) => v === String(c.map.startZoneM))) near.push([String(c.map.startZoneM), c.map.startZoneM ? `Oma, ${c.map.startZoneM} m` : 'Pois päältä']);
+  const start = select(String(c.map.startZoneM), near);
+  const zones = el('div', 'zones');
+  const addZone = (lat = '', lon = '', radius = '500') => {
+    const make = (label: string, value: string) => { const i = el('input'); i.type = 'number'; i.step = 'any'; i.required = true; i.value = value; i.setAttribute('aria-label', label); i.placeholder = label; return i; };
+    const row = el('div', 'zone', make('Leveysaste', lat), make('Pituusaste', lon), make('Säde metreinä', radius));
+    row.append(button('Poista', () => row.remove(), 'quiet'));
+    zones.append(row);
+  };
+  for (const z of c.map.privacyZones) addZone(String(z.lat), String(z.lon), String(z.radiusM));
+  const here = button('Piilota tämä paikka', () => {
+    say('Haetaan sijaintia…');
+    navigator.geolocation.getCurrentPosition((p) => { addZone(p.coords.latitude.toFixed(5), p.coords.longitude.toFixed(5)); say('Alue lisätty. Muista tallentaa.'); },
+      () => say('Sijaintia ei saatu. Salli se selaimessa tai kirjoita koordinaatit käsin.'), { enableHighAccuracy: true, timeout: 20_000 });
+  }, 'quiet');
+
+  const volume = el('input');
+  volume.type = 'range'; volume.min = '0'; volume.max = '100'; volume.value = String(c.sounds.volume);
+  const names: [string, string][] = [...Object.entries(SOUNDS).map(([k, v]): [string, string] => [k, v.label]), ['off', 'Ei ääntä']];
+  const KINDS = [['follow', 'Uusi seuraaja'], ['sub', 'Tilaaja'], ['gift', 'Lahjatilaus'], ['kicks', 'Kicksit'], ['raid', 'Raidi'], ['goal', 'Tehtävä tai uusi taso']] as const;
+  const sounds = KINDS.map(([key, label]) => {
+    const choice = select(c.sounds[key], names), listen = () => void play(choice.value as SoundName, Number(volume.value));
+    choice.addEventListener('change', listen);
+    return { key, choice, row: el('div', 'sound', field(label, choice), button('Kuuntele', listen, 'quiet')) };
+  });
+
+  const form = el('form', 'settings',
+    el('h2', '', 'Kartta ja yksityisyys'),
+    el('p', '', 'Lisää ainakin kotisi. Kartta, paikka, sää ja nopeus toimivat vasta, kun alueita on vähintään yksi. Alueen sisällä karttaa ei näytetä. Käytä kaupungissa vähintään 300 metrin ja haja-asutusalueella vähintään 3000 metrin sädettä.'),
+    zones, el('div', 'line', here, button('Lisää käsin', () => addZone(), 'quiet')),
+    field('Piilota striimin lähtöpaikka', start, 'Suojaa hotellin ja muun majoituksen, jota et ole lisännyt. Valitse haja-asutus, jos talosi on ainoita lähimailla. Kaupungin nimi ja sää näkyvät silti.'),
+    field('Viive sekunteina', delay, 'Sijainti näkyy katsojille näin paljon myöhässä. Suositus vähintään 120.'),
+    el('h2', '', 'Tavoitteet'),
+    field('Subigoalit', goals, 'Yksi riville: määrä ja nimi, esimerkiksi "100 Avantouinti". Tyhjä = ei subigoalia.'),
+    field('Uusi tukija näkyy yläkulmassa, sekuntia', feedTime, 'Subit, lahjoitetut subit ja Kicksit. 0 = näkyy, kunnes uudempi tulee tilalle.'),
+    field('Tehtävälista näkyy', missions, 'Ruudulla on viisi tehtävää kerrallaan, ja pidempi lista vierii itse.'), field('!tasks näyttää listan, sekuntia', taskTime), field('!tasks-komennon jäähy, minuuttia', taskWait, 'Koskee moderaattoreita. Sinulla ei ole jäähyä.'),
+    el('h2', '', 'Subathon'),
+    field('Aloitusaika tunteina', hours), field('Minuutteja yhdestä subista', subMin), field('Minuutteja yhdestä lahjasubista', giftMin),
+    field('Kicksejä yhteen lisäaikaan', kicks, 'Esimerkiksi 500 Kicksiä = 5 minuuttia lisää.'), field('Minuutteja siitä', kicksMin),
+    el('h2', '', 'Äänet'), field('Voimakkuus', volume, 'Äänet soivat overlayssa. Jos ne eivät kuulu striimissä, valitse OBS:n selainlähteen asetuksista "Control audio via OBS".'), ...sounds.map((s) => s.row),
+    el('h2', '', 'Ulkoasu'), field('Teema', theme), el('div', 'save', el('button', '', 'Tallenna')));
+  form.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const privacyZones = [...zones.children].map((row) => {
+      const [lat, lon, radiusM] = [...row.querySelectorAll('input')].map((i) => Number(i.value));
+      return { lat, lon, radiusM };
+    });
+    const lines = goals.value.split('\n').map((l) => l.trim()).filter(Boolean);
+    const parsed = lines.map((l) => /^(\d+)\s+(.+)$/.exec(l));
+    if (parsed.includes(null)) return say('Subigoalin pitää alkaa numerolla, esimerkiksi "100 Avantouinti".');
+    const seconds = (i: HTMLInputElement, unit: number) => Math.round(Number(i.value) * unit);
+    attempt(async () => {
+      const r = await post<{ errors: string[] }>('config', {
+        theme: theme.value, missions: missions.value, feedSeconds: seconds(feedTime, 1), taskSeconds: seconds(taskTime, 1), taskCooldownSeconds: seconds(taskWait, 60),
+        goals: parsed.map((m) => ({ target: Number(m![1]), label: m![2] })).sort((a, b) => a.target - b.target),
+        sounds: { ...Object.fromEntries(sounds.map((s) => [s.key, s.choice.value])), volume: Number(volume.value) },
+        map: { ...c.map, enabled: privacyZones.length > 0, delaySeconds: Number(delay.value), startZoneM: Number(start.value), privacyZones },
+        subathon: { ...c.subathon, startSeconds: seconds(hours, 3600), subSeconds: seconds(subMin, 60), giftSeconds: seconds(giftMin, 60), kicksStep: Math.round(Number(kicks.value)), kicksStepSeconds: seconds(kicksMin, 60) },
+      });
+      say(r.errors.length ? `Ei tallennettu. ${r.errors.join(' ')}` : 'Tallennettu. Muutokset näkyvät striimissä heti.');
+    })();
+  });
+  return form;
+}
+
+/** OBS:n salasana menee vain osoitteen #-osaan, jota selain ei lähetä palvelimelle. */
+function obsOverlay(base: string) {
+  const password = el('input'), mics = el('input');
+  password.type = 'password'; password.autocomplete = 'off'; mics.placeholder = 'Puhelin';
+  const url = () => {
+    const names = mics.value.split(',').map((s) => s.trim()).filter(Boolean).join(',');
+    return password.value && names ? `${base}&obs=${encodeURIComponent(password.value)}&mic=${encodeURIComponent(names)}` : base;
+  };
+  return secret('Overlay OBS:ään', 'Lisää selainlähteeksi koossa 1920 x 1080. Täytä kentät ennen kopiointia, niin mikki mykistyy tauolla ja !start sekä !stop ohjaavat lähetystä. Salasanaa ei tallenneta eikä lähetetä meille.', url,
+    field('OBS:n WebSocket-salasana', password, 'OBS: Työkalut > WebSocket-palvelimen asetukset. Ota palvelin käyttöön, portti 4455.'),
+    field('Mykistettävän äänilähteen nimi', mics, 'Täsmälleen kuten OBS:n äänimikserissä. Useampi pilkulla.'));
+}
+
+function kickbot(url: string) {
+  const zip = el('a', '', 'Lataa widget (zip)');
+  zip.href = '/kickbot-silta.zip'; zip.download = '';
+  return secret('KickBot: Kickin pollit ja raidit', 'Kick ei kerro näitä suoraan, joten ne tulevat ilmaisen KickBotin kautta. Lataa widget, tuo se KickBotiin ja liitä tämä osoite sen asetukseen. Avaimella voi lähettää vain pollin ja raidin.', url, zip);
+}
+
+function signedIn(me: Me) {
+  const at = (path: string, key: string, extra = '') => `${location.origin}${path}#key=${key}${extra}`;
+  say(`Kirjautunut: ${me.name}`);
+  app.replaceChildren(
+    el('p', 'warning', 'Älä näytä tätä sivua striimissä. Osoitteissa on avaimet.'),
+    el('div', 'line', button('Avaa striimaajan näkymä', () => { window.open(at('/panel', me.keys.control), '_blank', 'noopener'); })),
+    obsOverlay(at('/overlay', me.keys.overlay)),
+    secret('Android-sovellus', 'Lähettää sijainnin, akun, askeleet ja sykkeen myös näyttö kiinni. Avaa tämä sivu puhelimessa, paina Kopioi ja sitten sovelluksessa Liitä osoite.', at('/app', me.keys.sensor, `&control=${me.keys.control}`)),
+    secret('Overlay puhelimeen', 'Sisältää myös GPS:n. Toimii, jos sovellus antaa selainlähteelle sijaintiluvan. Älä käytä tätä tietokoneella: kartta näyttäisi tietokoneen paikan.', at('/overlay', me.keys.overlay, `&gps=${me.keys.sensor}`)),
+    secret('Puhelimen sijaintisivu', 'Avaa puhelimen selaimessa, jos striimaat toisella laitteella.', at('/phone', me.keys.sensor)),
+    secret('OwnTracks-salasana', `Toimii taustalla. Tila HTTP, osoite ${location.origin}/api/location, käyttäjätunnus kick.`, me.keys.sensor),
+    secret('Kellon askeleet', `Life Dashboard -sovellukseen: osoite ${location.origin}/api/health, otsakkeen nimi Authorization ja arvoksi tämä.`, `Bearer ${me.keys.sensor}`),
+    secret('Syke Bluetoothilla', 'Avaa Chromessa tai Edgessä.', at('/pulse', me.keys.sensor)),
+    kickbot(`${location.origin}/api/kickbot#${me.keys.bot}`),
+    settings(me.config),
+    el('h2', '', 'Yhteys Kickiin'),
+    el('div', 'line',
+      button('Tarkista Kick-yhteys', attempt(async () => {
+        const r = await post<{ failed: string[] }>('subscribe');
+        say(r.failed.length ? `Kick ei hyväksynyt näitä: ${r.failed.join(', ')}` : 'Kaikki tapahtumat on tilattu. Kirjoita chattiin !calm ja katso, reagoiko overlay.');
+      })),
+      button('Vaihda kaikki avaimet', attempt(async () => {
+        if (!confirm('Kaikki vanhat osoitteet lakkaavat toimimasta. Jatketaanko?')) return;
+        signedIn(await post<Me>('rotate'));
+        say('Avaimet vaihdettu. Kopioi uudet osoitteet.');
+      }), 'quiet'),
+      button('Kirjaudu ulos', attempt(async () => { await post('logout'); location.reload(); }), 'quiet')),
+  );
+}
+
+async function start() {
+  const copy = (label: string, value: string) => el('div', 'line', el('span', '', label), el('code', '', value),
+    button('Kopioi', () => { void navigator.clipboard.writeText(value).then(() => say(`Kopioitu: ${label}`), () => say('Kopiointi ei onnistunut. Kopioi käsin.')); }, 'quiet'));
+  const link = (label: string, href: string) => { const a = el('a', '', label); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+  const error = ERRORS[new URLSearchParams(location.search).get('virhe') ?? ''];
+  if (location.search) history.replaceState(null, '', location.pathname);
+  const me = (await (await fetch('/api/me')).json()) as Reply;
+  if (me.state === 'in') return signedIn(me);
+  if (me.state === 'setup') {
+    say('Asennus on kesken. Tee nämä kolme vaihetta.');
+    const row = (name: string, text: string) => el('li', me.missing.includes(name) ? '' : 'done', el('code', '', name), ` ${me.missing.includes(name) ? text : 'on asetettu.'}`);
+    return app.replaceChildren(el('ol', 'steps',
+      el('li', '', el('h2', '', 'Tee Kick-sovellus'), el('p', '', 'Avaa ', link('Kickin kehittäjäasetukset', 'https://kick.com/settings/developer'), ' ja luo uusi sovellus. Kick vaatii kaksivaiheisen tunnistautumisen. Laita webhookit päälle ja kopioi nämä osoitteet:'),
+        copy('Redirect URL', me.callback), copy('Webhook URL', me.webhook)),
+      el('li', '', el('h2', '', 'Lisää kolme salaisuutta'), el('p', '', 'Avaa ', link('Cloudflare', 'https://dash.cloudflare.com/?to=/:account/workers-and-pages'), ', valitse tämä sovellus ja sitten Settings > Variables and Secrets > Add, tyyppi Secret.'),
+        el('ul', '', row('KICK_CLIENT_ID', 'on Kick-sovelluksen Client ID.'), row('KICK_CLIENT_SECRET', 'on Kick-sovelluksen Client Secret. Älä näytä sitä kenellekään.'), row('ALLOWED_CHANNELS', 'on oma Kick-nimesi. Vain listalla olevat voivat kirjautua.'))),
+      el('li', '', el('h2', '', 'Lataa tämä sivu uudelleen'), el('p', '', 'Kun kaikki on kunnossa, tähän tulee kirjautumisnappi.'), button('Lataa uudelleen', () => location.reload()))));
+  }
+  say(error ?? 'Kopioi ensin osoitteet Kickiin. Kirjaudu sitten.');
+  app.replaceChildren(el('ol', 'steps',
+    el('li', '', el('h2', '', 'Kopioi nämä Kickiin'), el('p', '', 'Avaa ', link('Kickin kehittäjäasetukset', 'https://kick.com/settings/developer'), ', valitse sovelluksesi ja liitä osoitteet. Laita myös webhookit päälle ja tallenna. Tämä tehdään vain kerran.'),
+      copy('Redirect URL', `${location.origin}/auth/callback`), copy('Webhook URL', `${location.origin}/webhook`)),
+    el('li', '', el('h2', '', 'Kirjaudu'), el('p', '', 'Saat omat osoitteesi overlaylle ja striimaajan näkymälle.'), button('Kirjaudu Kickillä', () => { location.href = '/auth/login'; }))));
+}
+start().catch(() => say('Palvelin ei vastaa. Lataa sivu uudelleen.'));

@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="fi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src 'self'; style-src 'self'; font-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Striimireppu</title>
+<meta name="description" content="Kokoa edullinen striimireppu: puhelin, toinen netti, varavirta ja kiinnitys.">
+<link rel="icon" href="kuvat/kuvake.svg" type="image/svg+xml">
+<link rel="stylesheet" href="tyyli.css">
+</head>
+<body>
+<nav aria-label="Sivut"><a href="index.html">StriimiLeiska</a><a href="asennus.html">Asennus</a><a href="netti.html">Netti ja palvelin</a><a href="reppu.html" aria-current=page>Striimireppu</a><a href="botti.html">Botti ja klipit</a><a href="striimi.html">Striimipäivä</a></nav>
+<header class="band sign"><div class="in"><h1>Rakenna oma striimireppu</h1><p>Aloita pienellä. Kaksi puhelinta ja yksi varavirta riittää useimmille. Vanha puhelin laatikosta kelpaa netiksi.</p><div class="toc"><a href="#setit">Kolme settiä</a><a href="#virta">Virtalaskuri</a><a href="#kokoa">Kokoa reppu</a><a href="#kuuma">Kuuma, kylmä, sade</a><a href="#lento">Lentokone</a></div></div></header><section class="band " id=setit><div class="in"><h2>Kolme settiä</h2><div class="grid">
+<div><h3>Taskusetti</h3><p>Ensimmäisiin kokeiluihin.</p><ul><li>Android-puhelin</li><li>Varavirta 10 000 mAh</li><li>Lyhyt USB-C-kaapeli</li><li>Puhelimen kahva tai selfietikku</li></ul></div>
+<div><h3>Kahden netin reppu</h3><p><b>Suositus.</b> Paras hyöty pienellä rahalla.</p><ul><li>Android-puhelin kuvaamaan</li><li>Vanha puhelin tai 4G/5G-taskureititin, <b>eri operaattorin</b> liittymä</li><li>Varavirta 20 000 mAh, kaksi USB-lähtöä</li><li>Kaksi USB-C-kaapelia</li><li>Langaton mikki ja tuulikarva</li><li>Kiinnitys olkahihnaan</li></ul></div>
+<div><h3>BELABOX-reppu</h3><p>Pitkiin päiviin ja oikealle kameralle.</p><ul><li>Orange Pi 5 Plus ja kotelo tuulettimella</li><li>Kamera, jossa on puhdas HDMI-kuva</li><li>2–4 nettitikkua eri operaattoreilta</li><li>USB-hubi, joka saa oman virran</li><li>Iso varavirta, USB-C PD</li></ul></div></div>
+<p>BELABOX-laitteen virallinen <a href="https://github.com/BELABOX/tutorial/wiki" target="_blank" rel="noopener noreferrer">ohje ja testattujen osien lista</a>. Tarkista varavirta ja nettitikut siitä ennen ostamista, koska kaikki eivät toimi yhdessä.</p>
+<div class="warn"><p><b>Suosittelemme Androidia.</b> IRL Pro tekee kahden netin bondauksen ilmaiseksi, ja tekijän kokemuksen mukaan iPhonet ovat kuumenneet striimatessa herkemmin. Jos sinulla on jo iPhone, ilmainen ja avoin <a href="https://github.com/eerimoq/moblin" target="_blank" rel="noopener noreferrer">Moblin</a> osaa saman bondauksen. Myös Android kuumenee pitkässä striimissä.</p></div></div></section><section class="band soft" id=virta><div class="in"><h2>Riittääkö virta?</h2><p>Kirjoita varavirran koko ja laitteiden kulutus. Saat kulutuksen halvalla USB-mittarilla. Jos et tiedä sitä, käytä arviota: kuvaava puhelin 7 W, toinen puhelin tai reititin 4 W.</p>
+<div class="tool"><div class="fields"><label for="mah">Varavirran koko, mAh<input id="mah" type="number" min="1000" max="200000" step="1000" value="20000"></label><label for="watt">Laitteet yhteensä, W<input id="watt" type="number" min="1" max="200" step="1" value="11"></label></div><output id="hours" for="mah watt"></output><p id="wh"></p></div>
+<ul><li>Laskuri olettaa, että noin 80 % virrasta tulee laitteille asti. Pakkasella saat vähemmän.</li><li>Ota mukaan puolet enemmän kuin laskuri sanoo.</li><li>Kaksi pientä varavirtaa on parempi kuin yksi iso: toinen latautuu, kun toinen on käytössä.</li></ul></div></section><section class="band " id=kokoa><div class="in"><h2>Kokoa reppu</h2><ol class="flow"><li><b>Varavirta</b><span>Repun pohjalle, selän puolelle</span></li><li><b>Nettilaite</b><span>Repun yläosaan, kaapeli varavirtaan</span></li><li><b>Puhelin</b><span>Olkahihnaan tai käteen, kaapeli varavirtaan</span></li></ol><ol class="steps">
+<li><h3>Lataa kaikki täyteen edellisenä iltana</h3><p>Varavirta, puhelimet, mikki ja kello.</p></li>
+<li><h3>Laita nettilaite yläosaan</h3><p>Toinen puhelin jakaa netin: Asetukset, <b>Yhteyspiste</b>, anna vahva salasana. Ota pois asetus, joka sammuttaa yhteyspisteen itsestään.</p></li>
+<li><h3>Yhdistä kuvaava puhelin siihen</h3><p>Pidä Wi-Fi ja mobiilidata molemmat päällä. Nyt puhelimella on kaksi nettiä.</p></li>
+<li><h3>Vie kaapelit siististi</h3><p>Vie kaapeli olkahihnaa pitkin ja kiinnitä tarranauhalla kahdesta kohdasta. Käytä kulmaliitintä ja jätä pieni lenkki, jotta liitin ei väänny.</p></li>
+<li><h3>Kiinnitä puhelin</h3><p>Klipsikiinnike olkahihnaan jättää kädet vapaiksi. Varmista puhelin vielä hihnalla, jotta se ei putoa. Vaakakuvaan käännä puhelin kyljelleen.</p></li>
+<li><h3>Laita mikki kauluksen alle</h3><p>Karvasuoja päälle: mikään ohjelma ei poista tuulta yhtä hyvin.</p></li>
+<li><h3>Kävele 15 minuuttia kotisi lähellä</h3><p>Tee tallennus, älä liveä. Katso tallenne ja kuuntele ääni kuulokkeilla.</p><p class="ok">Nyt: kaapelit pysyvät kiinni, ääni kuuluu ja akku ei laske.</p></li>
+</ol></div></section><section class="band soft" id=kuuma><div class="in"><h2>Kuuma, kylmä ja sade</h2><div class="grid"><div><h3>Kuuma</h3><ul><li>Ota puhelin pois kuorestaan</li><li>Käytä 30 kuvaa sekunnissa, älä 60</li><li>Himmennä näyttö</li><li>Klipsillä kiinnitettävä tuuletin auttaa pitkissä striimeissä</li><li>Älä jätä laitteita suljettuun taskuun aurinkoon</li></ul></div><div><h3>Kylmä</h3><ul><li>Pidä varavirta takin sisällä tai repun sisällä</li><li>Älä lataa jäätynyttä akkua, anna sen lämmetä ensin</li><li>Laita laitteet pussiin ennen kuin tulet sisälle, niin vesi ei tiivisty niihin</li></ul></div><div><h3>Sade</h3><ul><li>Sadesuoja repun päälle, mutta jätä ilmalle reitti</li><li>Laita liittimet alaspäin</li><li>Jos liitin kastuu, irrota virta heti</li></ul></div></div>
+<div class="warn"><p><b>Lopeta heti,</b> jos akku turpoaa, haisee tai polttaa kättä. Vie se ulos ja pois muiden tavaroiden luota. Osta varavirta tunnetulta merkiltä.</p></div></div></section><section class="band " id=lento><div class="in"><h2>Lentokoneeseen</h2><ul><li>Varavirrat kulkevat <b>käsimatkatavarassa</b>, eivät ruumassa.</li><li>Enintään <b>kaksi</b> varavirtaa, kumpikin enintään <b>100 Wh</b>. 20 000 mAh on noin 74 Wh.</li><li>Varavirtaa ei saa käyttää eikä ladata lennon aikana.</li></ul><p class="src">Tarkista säännöt ennen matkaa: <a href="https://traficom.fi/en/news/traficom-and-aviation-stakeholders-remind-passengers-power-banks-and-e-cigarettes-belong-hand-baggage-not-hold" target="_blank" rel="noopener noreferrer">Traficom</a> ja oma lentoyhtiösi.</p></div></section>
+<footer><p>StriimiLeiska on ilmainen ja avointa lähdekoodia (MIT). <a data-repo="">Koodi GitHubissa</a></p><p>Hinnat ja rajat tarkistettu 18.12.2026. Emme saa palkkiota täällä mainituista palveluista.</p></footer>
+<script src="sivu.js"></script>
+</body>
+</html>

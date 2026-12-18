@@ -1,0 +1,193 @@
+import { DurableObject } from 'cloudflare:workers';
+import { parseConfig, type Config } from '../core/config';
+import { Engine, type SavedState } from '../core/engine';
+import { Room, type ClientRole } from '../hub/room';
+import { keyMatches, newKey } from '../hub/security';
+import type { KickEvent } from '../kick/events';
+import { Surroundings } from '../services/surroundings';
+import { channelAllowed, kickFor, outbound, type Env } from './env';
+
+interface Owner { id: number; name: string }
+/** `bot` ei ole yhteyden rooli: sillä voi vain lähettää pollin tai raidin. */
+type KeyName = ClientRole | 'bot';
+type Keys = Record<KeyName, string>;
+interface Session { hash: string; until: number }
+
+const TICK_MS = 500, VIEWERS_MS = 60_000, SAVE_MS = 15_000, SESSION_MS = 30 * 24 * 3600_000, RESUBSCRIBE_MS = 12 * 3600_000, GIFT_MS = 5 * 60_000;
+const newKeys = (): Keys => ({ overlay: newKey(), control: newKey(), sensor: newKey(), bot: newKey() });
+const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Yksi kanava: moottori, avaimet, asetukset ja yhteydet. Kanavat eivät näe toistensa tietoja. */
+export class Channel extends DurableObject<Env> {
+  private owner?: Owner;
+  private keys?: Keys;
+  private raw: object = {};
+  private engine!: Engine;
+  private room: Room;
+  private around: Surroundings;
+  private timer: ReturnType<typeof setInterval> | null = null;
+  private savedText = '';
+  private savedAt = 0;
+  private kick = { viewers: null as number | null, live: false, subs: null as number | null, lastAt: null as number | null, ok: false };
+  private viewersAt = 0;
+  private giftees = new Map<number, number>();
+
+  constructor(ctx: DurableObjectState, env: Env) {
+    super(ctx, env);
+    this.room = new Room({
+      engine: () => this.engine, kick: () => this.kick,
+      role: (key) => (this.keys && (['sensor', 'control', 'overlay'] as const).find((r) => keyMatches(key, `${this.owner!.id}.${this.keys![r]}`))) || null,
+    });
+    this.around = new Surroundings(outbound(env), (e) => this.engine.handle({ id: crypto.randomUUID(), source: 'panel', ...e }, Date.now()), env.USER_AGENT || 'StriimiLeiska/0.1');
+    ctx.blockConcurrencyWhile(async () => {
+      const s = ctx.storage;
+      this.owner = await s.get<Owner>('owner');
+      this.keys = await s.get<Keys>('keys');
+      this.raw = (await s.get<object>('config')) ?? {};
+      this.build(parseConfig(this.raw), await s.get<SavedState>('state'));
+    });
+  }
+
+  private build(config: Config, saved?: SavedState) {
+    this.engine = new Engine({ config, saved, onEffect: (e) => this.room.effect(e) });
+  }
+  /** Poistettu sallittujen listalta: avaimet lakkaavat toimimasta heti seuraavan julkaisun jälkeen. */
+  private get active() { return !!this.owner && !!this.keys && channelAllowed(this.env, this.owner); }
+
+  private async save(force = false) {
+    const now = Date.now();
+    if (!this.owner || (!force && now - this.savedAt < SAVE_MS)) return;
+    this.savedAt = now;
+    const state = this.engine.save(), text = JSON.stringify(state);
+    if (text === this.savedText) return;
+    this.savedText = text;
+    await this.ctx.storage.put('state', state);
+  }
+
+  private tick() {
+    const now = Date.now();
+    this.engine.tick(now);
+    this.room.broadcast(now);
+    if (now - this.viewersAt > VIEWERS_MS) {
+      this.viewersAt = now;
+      void kickFor(this.env).stream(this.owner!.id).then((s) => {
+        this.kick = { ...this.kick, ...s, ok: true };
+        // Varmistus, jos Kickin viesti liven katkeamisesta jäi matkalle.
+        const before = this.engine.live;
+        this.engine.setLive(s.live, Date.now(), true);
+        if (this.engine.live !== before) void this.save(true);
+      }, () => { this.kick = { ...this.kick, viewers: null, ok: false }; });
+    }
+    void this.around.tick(this.engine.location.areaPoint, now);
+    if (this.room.empty && this.timer) { clearInterval(this.timer); this.timer = null; void this.save(true); } else void this.save();
+  }
+
+  /* ---- Kirjautuminen. Worker on jo varmistanut Kickiltä, kuka käyttäjä on. ---- */
+  async login(owner: Owner): Promise<string> {
+    this.owner = owner;
+    this.keys ??= newKeys();
+    const token = newKey(), now = Date.now();
+    const sessions = ((await this.ctx.storage.get<Session[]>('sessions')) ?? []).filter((s) => s.until > now).slice(-9);
+    await this.ctx.storage.put({ owner, keys: this.keys, sessions: [...sessions, { hash: await sha(token), until: now + SESSION_MS }] });
+    return token;
+  }
+  private async signedIn(token: string) {
+    if (!this.active) return false;
+    const hash = await sha(token), now = Date.now();
+    return ((await this.ctx.storage.get<Session[]>('sessions')) ?? []).some((s) => s.hash === hash && s.until > now);
+  }
+  private view() {
+    const { id, name } = this.owner!;
+    const key = (r: KeyName) => `${id}.${this.keys![r]}`;
+    return { name, keys: { overlay: key('overlay'), control: key('control'), sensor: key('sensor'), bot: key('bot') }, config: parseConfig(this.raw) };
+  }
+  async info(token: string) { return (await this.signedIn(token)) ? this.view() : null; }
+  async logout(token: string) {
+    const hash = await sha(token);
+    const sessions = (await this.ctx.storage.get<Session[]>('sessions')) ?? [];
+    await this.ctx.storage.put('sessions', sessions.filter((s) => s.hash !== hash));
+  }
+  /** Uudet avaimet ja kaikki muut kirjautumiset ulos. Vanhat osoitteet lakkaavat toimimasta heti. */
+  async rotate(token: string) {
+    if (!(await this.signedIn(token))) return null;
+    this.keys = newKeys();
+    const hash = await sha(token);
+    const sessions = ((await this.ctx.storage.get<Session[]>('sessions')) ?? []).filter((s) => s.hash === hash);
+    await this.ctx.storage.put({ keys: this.keys, sessions });
+    this.room.kick();
+    return this.view();
+  }
+  async configure(token: string, patch: object): Promise<{ errors: string[] } | null> {
+    if (!(await this.signedIn(token))) return null;
+    const raw = { ...this.raw, ...patch };
+    let config: Config;
+    try { config = parseConfig(raw); } catch (e) {
+      return { errors: (e as { issues?: { path: PropertyKey[]; message: string }[] }).issues?.map((i) => `${i.path.join('.')}: ${i.message}`) ?? ['Asetukset eivät kelpaa'] };
+    }
+    // Uuden alueen sisällä jo kuljettu reitti ei saa jäädä näkyviin.
+    if (JSON.stringify(config.map) !== JSON.stringify(this.engine.config.map)) this.engine.location.reset();
+    this.raw = raw;
+    const old = this.engine;
+    this.build(config, old.save());
+    this.engine.takeOver(old);
+    await this.ctx.storage.put('config', raw);
+    await this.save(true);
+    this.room.broadcast(Date.now());
+    return { errors: [] };
+  }
+
+  /* ---- Kick ---- */
+  async kickSubscribe(): Promise<string[]> {
+    const failed = await kickFor(this.env).subscribe(this.owner!.id);
+    if (!failed.length) await this.ctx.storage.put('subscribedAt', Date.now());
+    return failed;
+  }
+  /** Worker on tarkistanut allekirjoituksen ennen tätä. */
+  async kickEvent(k: KickEvent) {
+    if (!this.active || k.broadcaster !== this.owner!.id) return;
+    const now = Date.now();
+    this.kick = { ...this.kick, lastAt: now, ok: true, ...(k.event.type === 'live' ? { live: k.event.on } : {}) };
+    for (const [id, until] of this.giftees) if (until < now) this.giftees.delete(id);
+    if (k.subscriber && this.giftees.delete(k.subscriber)) return;
+    for (const g of k.giftees) this.giftees.set(g, now + GIFT_MS);
+    this.engine.tick(now);
+    this.engine.handle(k.event, now);
+    // Subit, Kicksit ja liven tila talteen heti. Chat riittää 15 sekunnin välein.
+    await this.save(!this.timer || k.event.type !== 'chat');
+  }
+
+  /* ---- Puhelin ja kello ---- */
+  async sensor(kind: 'health' | 'phone', key: string, body: unknown): Promise<boolean> {
+    if (!this.active || !keyMatches(key, `${this.owner!.id}.${this.keys!.sensor}`)) return false;
+    this.room[kind](body, Date.now());
+    await this.save(!this.timer);
+    return true;
+  }
+
+  /* ---- KickBotin widget ---- */
+  async bot(key: string, body: unknown): Promise<{ status: 200 | 400 | 401; text: string }> {
+    if (!this.active || !keyMatches(key, `${this.owner!.id}.${this.keys!.bot}`)) return { status: 401, text: 'Avain ei kelpaa. Kopioi KickBot-osoite uudelleen asetussivulta.' };
+    const error = this.room.bot(body, Date.now());
+    return error ? { status: 400, text: error } : { status: 200, text: 'ok' };
+  }
+
+  override async fetch(): Promise<Response> {
+    if (!this.active) return new Response('Kielletty', { status: 403 });
+    const { 0: client, 1: server } = new WebSocketPair();
+    server.accept();
+    const c = this.room.join({
+      send: (t) => { try { server.send(t); } catch { c.closed(); } },
+      close: (code, reason) => { try { server.close(code, reason); } catch { /* jo kiinni */ } },
+    });
+    server.addEventListener('message', (e) => c.message(typeof e.data === 'string' ? e.data : ''));
+    server.addEventListener('close', () => { c.closed(); try { server.close(); } catch { /* jo kiinni */ } });
+    server.addEventListener('error', () => c.closed());
+    if (!this.timer) this.timer = setInterval(() => this.tick(), TICK_MS);
+    // Kick poistaa tilauksen, jos hub on ollut vuorokauden pois. Siksi se varmistetaan striimin alussa.
+    this.ctx.waitUntil((async () => {
+      const at = (await this.ctx.storage.get<number>('subscribedAt')) ?? 0;
+      if (Date.now() - at > RESUBSCRIBE_MS) await this.kickSubscribe();
+    })().catch((e: Error) => console.error('Kick-tilaus:', e.message)));
+    return new Response(null, { status: 101, webSocket: client });
+  }
+}

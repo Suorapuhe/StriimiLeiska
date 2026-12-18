@@ -1,0 +1,51 @@
+{
+  "name": "striimileiska",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Avoin IRL-striimin HUD Kickiin",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=20.19"
+  },
+  "scripts": {
+    "demo": "vite build && tsx src/server/index.ts --demo",
+    "start": "vite build && tsx src/server/index.ts",
+    "build": "vite build",
+    "deploy": "wrangler deploy",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p tsconfig.cloud.json",
+    "test": "node --import tsx --test --test-timeout=20000 tests/*.test.ts",
+    "test:cloud": "npm run build && node --import tsx --test --test-timeout=90000 tests/cloud.e2e.ts",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@fontsource/barlow-condensed": "5.3.1",
+    "@hono/node-server": "2.1.13",
+    "hono": "5.0.3",
+    "maplibre-gl": "6.22.0",
+    "ws": "8.23.3",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "4.20260702.1",
+    "@types/node": "20.19.43",
+    "@types/ws": "8.18.2",
+    "tsx": "4.23.16",
+    "typescript": "7.1.2",
+    "vite": "8.4.4",
+    "wrangler": "4.176.0"
+  },
+  "cloudflare": {
+    "bindings": {
+      "KICK_CLIENT_ID": {
+        "description": "Kick-sovelluksen **Client ID**. Löytyy sivulta [kick.com/settings/developer](https://kick.com/settings/developer)."
+      },
+      "KICK_CLIENT_SECRET": {
+        "description": "Kick-sovelluksen **Client Secret**. Älä näytä tätä kenellekään."
+      },
+      "ALLOWED_CHANNELS": {
+        "description": "Oma Kick-nimesi pienillä kirjaimilla. Vain tämä nimi voi kirjautua."
+      }
+    }
+  }
+}

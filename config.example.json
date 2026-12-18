@@ -1,0 +1,51 @@
+{
+  "port": 4747,
+  "theme": "kyltti",
+  "hiddenWidgets": [],
+  "map": {
+    "enabled": false,
+    "delaySeconds": 120,
+    "decimals": 4,
+    "privacyZones": []
+  },
+  "goals": [
+    {
+      "target": 50,
+      "label": "Avantouinti"
+    },
+    {
+      "target": 100,
+      "label": "Yö teltassa"
+    }
+  ],
+  "subathon": {
+    "startSeconds": 14400,
+    "maxSeconds": 172800,
+    "subSeconds": 300,
+    "giftSeconds": 300,
+    "kicksStep": 500,
+    "kicksStepSeconds": 300,
+    "happyHourSeconds": 3600
+  },
+  "missions": "command",
+  "feedSeconds": 60,
+  "taskSeconds": 30,
+  "taskCooldownSeconds": 300,
+  "xp": {
+    "enabled": true,
+    "perStep": 1,
+    "perSub": 10,
+    "per100Kicks": 2,
+    "perGoal": 250,
+    "levelXp": 1000
+  },
+  "startSeconds": 60,
+  "endSeconds": 120,
+  "obs": {
+    "enabled": false,
+    "url": "ws://127.0.0.1:4455",
+    "muteInputs": []
+  },
+  "voteSeconds": 60,
+  "pollSeconds": 120
+}

@@ -1,0 +1,25 @@
+/* Keskellä kartan oikean reunan (408 px) ja tietoboksin vasemman reunan (1312 px) väliä */
+.vote { position: absolute; left: 480px; width: 760px; bottom: var(--base); }
+.vote .hint { display: flex; justify-content: space-between; padding: 0 22px 8px; font-size: 32px; font-weight: 700; text-shadow: 0 2px 4px #000, 0 0 3px #000; }
+.vote .track { position: relative; height: 92px; display: flex; overflow: hidden; border: 4px solid #fff; transform: skewX(-12deg); background: var(--no); font-size: 44px; font-weight: 700; }
+.vote .one, .vote .two { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 26px; white-space: nowrap; }
+.vote .one > *, .vote .two > *, .result > * { transform: skewX(12deg); }
+.vote .one { background: linear-gradient(#63e58d, var(--yes) 50%, #27a853); color: #06210f; border-right: 4px solid #fff; transition: width .5s ease-out; }
+.vote .two { flex: 1; min-width: 0; background: linear-gradient(#f2616d, #c92535 60%, #b01d2c); }
+.vote .answer { display: flex; align-items: center; gap: 14px; }
+.vote .answer b { width: 52px; height: 52px; display: grid; place-items: center; background: rgb(0 0 0 / .28); color: #fff; font-size: 42px; }
+.vote .num { font-size: 52px; }
+/* Tulos: voittajan väri pyyhkäisee koko palkin yli */
+.result { position: absolute; inset: -4px; display: flex; align-items: center; justify-content: center; gap: 34px; animation: win .6s cubic-bezier(.2, .8, .2, 1) both; }
+.result .big { font-size: 70px; line-height: 1; text-transform: uppercase; white-space: nowrap; }
+.result .num { font-size: 70px; }
+.result::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 120px; background: linear-gradient(90deg, transparent, rgb(255 255 255 / .6), transparent); animation: shine 1.6s .6s ease-in-out 3 both; }
+.vote[data-won='yes'] .result { background: linear-gradient(#7df0a3, var(--yes) 50%, #27a853); color: #06210f; }
+.vote[data-won='no'] .result { background: linear-gradient(#f2616d, #c92535 60%, #b01d2c); transform-origin: 100% 50%; }
+.vote[data-won='tie'] .result { background: var(--plate); }
+.vote[data-won='yes'] .track, .vote[data-won='no'] .track { border-color: var(--hi); box-shadow: 0 0 0 5px var(--hi); animation: thump .5s .35s ease-out both; }
+@keyframes win { from { transform: scaleX(0); } }
+@keyframes shine { from { transform: translateX(-160px); } to { transform: translateX(920px); } }
+@keyframes thump { 0%, 100% { transform: skewX(-12deg); } 40% { transform: skewX(-12deg) scale(1.07); } }
+/* Oikea alakulma on tyhjä, joten äänestys on ruudun keskellä */
+.nogoal .vote { left: 580px; }

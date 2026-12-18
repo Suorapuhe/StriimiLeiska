@@ -1,0 +1,17 @@
+/* Kompassin pari: sama nauha ruudun alareunassa */
+.xpbar { position: absolute; left: 0; right: 0; bottom: 0; height: 38px; padding: 0 48px; display: flex; align-items: center; gap: 20px; background: var(--strip); border-top: 3px solid var(--rim); font-size: 27px; line-height: 1; white-space: nowrap; }
+.xpbar .big { color: var(--hi); }
+/* Kaksikymmentä lohkoa */
+.meter { flex: 1; height: 12px; transform: skewX(-18deg); background: var(--track); -webkit-mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 4px), transparent calc(5% - 4px) 5%); mask: repeating-linear-gradient(90deg, #000 0 calc(5% - 4px), transparent calc(5% - 4px) 5%); }
+.meter i { display: block; height: 100%; background: linear-gradient(#fff0a0, var(--hi) 45%, #f0a800); transition: width .6s ease-out; }
+.pops { position: absolute; right: 52px; bottom: calc(var(--base) + 112px); display: flex; flex-direction: column; align-items: flex-end; }
+.pop { font-size: 46px; line-height: 1.05; color: var(--hi); white-space: nowrap; text-shadow: 0 3px 0 #14110a, 0 0 8px rgb(0 0 0 / .8); animation: pop 2.2s ease-out both; }
+.leveled .big { animation: leveled .7s ease-in-out 4; }
+.level-up { position: absolute; left: 50%; top: 340px; width: 760px; margin-left: -380px; text-align: center; color: #fff; text-shadow: 0 4px 0 #0b1f49, 0 0 16px rgb(0 0 0 / .75); animation: level 4.5s ease-out both; }
+.level-up span { display: block; font-size: 76px; line-height: 1; }
+.level-up b { display: block; font-size: 250px; line-height: .86; color: var(--hi); text-shadow: 0 8px 0 #7a4d00, 0 0 30px rgb(0 0 0 / .6); }
+@keyframes pop { 0% { opacity: 0; transform: translateY(20px) scale(.7); } 12% { opacity: 1; transform: scale(1.12); } 20%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-16px); } }
+@keyframes leveled { 50% { transform: scale(1.25); } }
+@keyframes level { 0% { opacity: 0; transform: scale(1.12); } 8% { opacity: 1; transform: scale(.97); } 13%, 86% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-30px); } }
+.nogoal .pops { bottom: calc(var(--base) + 8px); }
+.has-camera .pops { right: 548px; }

@@ -1,0 +1,34 @@
+.scene { position: absolute; inset: 0; background: var(--plate); display: flex; flex-direction: column; justify-content: center; gap: 44px; padding: 0 110px 60px; }
+[data-theme='yo'] .scene { background: #0c0f11; }
+.scene h1 { font-style: italic; font-size: 210px; line-height: .95; margin: 0; white-space: nowrap; text-shadow: 0 10px 40px rgb(0 0 0 / .35); }
+/* Otsikko vasemmalla, striimin XP oikealla */
+.scene .top { display: flex; align-items: center; justify-content: space-between; gap: 60px; }
+.earned { text-align: right; white-space: nowrap; }
+.earned b { display: block; font-size: 150px; font-style: italic; line-height: 1; color: var(--hi); }
+.earned span { font-size: 40px; font-weight: 600; }
+/* Luvut vierekkäin */
+.scene .tiles { display: flex; gap: 20px; }
+.scene .tile { flex: 1 1 0; min-width: 0; padding: 14px 26px 18px; background: rgb(0 0 0 / .2); border-left: 8px solid var(--hi); white-space: nowrap; }
+.scene .tile span { display: block; font-size: 34px; font-weight: 600; color: var(--dim); }
+.scene .tile b { display: block; font-size: 76px; line-height: 1; }
+/* Listat ja päivän reitti vierekkäin */
+.scene .cols { display: flex; align-items: center; gap: 70px; }
+.list { flex: 1 1 0; min-width: 0; align-self: flex-start; }
+.list h2 { font-size: 46px; font-weight: 700; margin: 0 0 10px; color: var(--hi); white-space: nowrap; }
+.list ol { margin: 0; padding: 0; list-style: none; font-size: 50px; }
+.list li { display: flex; align-items: baseline; gap: 18px; border-top: 2px solid var(--track); padding: 11px 0; animation: row-in .4s ease-out both; }
+.list.still li { animation: none; }
+.list li b { flex: none; width: 34px; color: var(--hi); }
+.list .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@keyframes row-in { from { opacity: 0; transform: translateY(18px); } }
+.day { position: relative; flex: none; width: 430px; height: 430px; border-radius: 50%; border: 8px solid var(--rim); overflow: hidden; background: var(--land); }
+.day .canvas { position: absolute; inset: 0; }
+.credit-day { position: absolute; bottom: 26px; left: 0; right: 0; text-align: center; font-size: 15px; color: #fff; text-shadow: 0 0 3px #000; }
+[data-theme='kyltti'] .credit-day { color: #16181a; text-shadow: none; }
+/* Aloitus ja tauko: iso otsikko yhdellä rivillä, laatat sen alla vierekkäin */
+.scene.wide { align-items: center; gap: 64px; }
+.scene.wide h1 { font-size: 340px; letter-spacing: -2px; }
+.scene.wide .tile { flex: none; min-width: 320px; text-align: center; border-left: 0; padding: 14px 44px 20px; }
+.scene.wide .tile b { font-size: 96px; }
+.scene.wide .tile.hot { background: var(--hi); }
+.scene.wide .tile.hot span, .scene.wide .tile.hot b { color: var(--on-hi); }
