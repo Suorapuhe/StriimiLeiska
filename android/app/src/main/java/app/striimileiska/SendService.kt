@@ -79,8 +79,11 @@ class SendService : Service() {
 
     /** Paras tuore paikka jää voimaan: epätarkka verkkopaikka ei korvaa tarkkaa GPS-paikkaa. */
     private fun take(l: Location) {
-        if (l.hasSpeed() && l.accuracy <= 30 && age(l) < 5000) turn.speed(l.speed, SystemClock.elapsedRealtime())
-        if (l.hasBearing() && l.hasSpeed() && l.accuracy <= 30 && age(l) < 5000) turn.course(l.bearing, l.speed)
+        // Nopeus vain satelliiteista. Muut lähteet laskevat sen paikan heittelystä.
+        if (l.provider == LocationManager.GPS_PROVIDER && l.accuracy <= 30 && age(l) < 5000) {
+            turn.measured(if (l.hasSpeed()) l.speed else 0f, if (l.hasSpeedAccuracy()) l.speedAccuracyMetersPerSecond else null, l.accuracy, SystemClock.elapsedRealtime())
+            if (l.hasBearing() && l.hasSpeed() && turn.moving) turn.course(l.bearing, l.speed)
+        }
         val old = fix
         if (old != null && !Fixes.replaces(old.accuracy, age(old), l.accuracy)) return
         fix = l; Status.accuracy = l.accuracy.toInt()
@@ -227,7 +230,7 @@ class SendService : Service() {
     private fun phone(): Messages.Phone {
         val (battery, charging) = battery()
         val (net, signal) = network?.read() ?: (null to null)
-        return Messages.Phone(battery, charging, net, signal, Turn.Move(turn.heading(), turn.speed(SystemClock.elapsedRealtime())), run)
+        return Messages.Phone(battery, charging, net, signal, Turn.Move(turn.heading(), turn.speed(SystemClock.elapsedRealtime()) ?: 0f), run)
     }
 
     private fun battery(): Pair<Int?, Boolean?> {

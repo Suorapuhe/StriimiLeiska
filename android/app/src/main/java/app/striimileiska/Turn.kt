@@ -15,6 +15,8 @@ class Turn {
     private var wrong = 0
     private var kmh: Float? = null
     private var speedAt = 0L
+    private var movingAt: Long? = null
+    private var heardAt = 0L
     private var sentKmh: Float? = null
     private var sent: Int? = null
     private var sentAt = 0L
@@ -35,6 +37,18 @@ class Turn {
         else if (!turning && wrong == 0) offset = wrap(offset + miss * .3f)
     }
 
+    /**
+     * Vain varma liike kelpaa. GPS kertoo itse, paljonko nopeus voi heittää: sisällä heitto on kävelyvauhdin luokkaa.
+     * Yksittäinen piikki ei riitä, vaan liikkeen pitää jatkua. `error` on null, jos puhelin ei kerro heittoa.
+     */
+    @Synchronized fun measured(ms: Float, error: Float?, accuracy: Float, now: Long) {
+        val real = ms >= .5f && (if (error != null) ms > 2 * error else accuracy <= 10)
+        if (!real) movingAt = null else if (movingAt == null || now - heardAt > 5000) movingAt = now
+        heardAt = now
+        speed(if (movingAt.let { it != null && now - it >= STEADY_MS }) ms else 0f, now)
+    }
+    val moving: Boolean @Synchronized get() = (kmh ?: 0f) > 0
+
     /** GPS:n mittaama nopeus. Se vanhenee nopeasti, jos paikkoja ei enää tule. */
     @Synchronized fun speed(ms: Float, now: Long) { kmh = (ms * 3.6f).let { if (it < 1f) 0f else Math.round(it * 10) / 10f }; speedAt = now }
     @Synchronized fun speed(now: Long): Float? = kmh.takeIf { now - speedAt < 8000 }
@@ -46,7 +60,7 @@ class Turn {
     /** Suunta ja nopeus, jos ne pitää lähettää nyt. Pitkällä striimillä raja pitää viestit Cloudflaren ilmaisessa päivärajassa. */
     @Synchronized fun due(now: Long): Move? {
         tokens = minOf(BURST, tokens + (now - filledAt).coerceIn(0, 60_000) * REFILL); filledAt = now
-        val h = heading(); val v = speed(now)
+        val h = heading(); val v = speed(now) ?: sentKmh?.let { 0f } // GPS hiljeni: nopeus ei jää päälle
         if (now - sentAt < 700 || tokens < 1) return null
         val turned = h != null && sent.let { it == null || abs(wrap((h - it).toFloat())) >= 7 }
         // Puolen kilometrin muutos kävellessä, kolme prosenttia autossa. Pienempi on GPS:n kohinaa.
@@ -58,6 +72,7 @@ class Turn {
 
     companion object {
         private const val BURST = 30f
+        private const val STEADY_MS = 2500
         /** Keskimäärin yksi viesti 2,5 sekunnissa */
         private const val REFILL = 1f / 2500
         fun wrap(d: Float) = ((d % 360) + 540) % 360 - 180

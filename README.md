@@ -109,7 +109,7 @@ Kopioi `config.example.json` nimelle `config.json` ja käynnistä komennolla `np
 
 Taso 2 vaatii 1 000 XP:tä ja jokainen seuraava taso 500 enemmän kuin edellinen. XP säilyy striimistä toiseen, myös komennon `!newstream` jälkeen. Samat askeleet lasketaan vain kerran. Lopetusruudun XP on vain tältä striimiltä: ennen sitä kävellyt askeleet näkyvät tasossa, eivät siinä.
 
-Syke, askeleet ja nopeus ovat yhtenä boksina oikeassa alakulmassa, tai oikeassa yläkulmassa, kun subigoalia tai subathonia ei ole. Taso ja XP ovat viivana koko alareunan leveydellä. Vasemmassa yläkulmassa ovat kolme uusinta tukijaa. Android-sovelluksen kanssa nopeus ja suunta päivittyvät noin sekunnissa. Kun kartta on piilossa, molemmat ovat nollassa.
+Syke, askeleet ja nopeus ovat yhtenä boksina oikeassa alakulmassa, tai oikeassa yläkulmassa, kun subigoalia tai subathonia ei ole. Taso ja XP ovat viivana koko alareunan leveydellä. Vasemmassa yläkulmassa ovat kolme uusinta tukijaa. Nopeus tulee puhelimen GPS:stä, ei arviosta: jos GPS ei mittaa varmaa liikettä, nopeus on 0. Android-sovelluksen kanssa nopeus ja suunta päivittyvät noin sekunnissa, ja liikkeelle lähtö näkyy noin kolmessa sekunnissa. Kun kartta on piilossa, molemmat ovat nollassa.
 
 ## Syke ja askeleet
 

@@ -95,4 +95,19 @@ class AppTest {
         assertEquals(listOf(true, true, true, true), listOf(Fixes.first(false, null, 600f, 0), Fixes.first(false, 600f, 20f, 0), Fixes.first(false, null, 20f, 0), Fixes.first(false, 3000f, 600f, 0)))
         assertEquals(listOf(false, false, false, false), listOf(Fixes.first(false, 600f, 500f, 0), Fixes.first(true, 600f, 20f, 0), Fixes.first(true, null, 600f, 0), Fixes.first(false, null, 9000f, 0)))
     }
+
+    @Test fun sittingStillIsZero() {
+        // Sisällä GPS väittää 5,2 km/h, mutta kertoo heitoksi yhtä paljon.
+        val t = Turn(); for (s in 0L..60) { t.measured(1.44f, 1.2f, 25f, s * 1000); assertEquals(0f, t.speed(s * 1000)) }
+        // Yksittäinen varmalta näyttävä piikki ei näy.
+        t.measured(3f, .3f, 8f, 61_000); assertEquals(0f, t.speed(61_000)); t.measured(.1f, .3f, 8f, 62_000); assertEquals(0f, t.speed(62_000))
+        // Ilman tietoa heitosta vaaditaan tarkka paikka.
+        for (s in 70L..80) { t.measured(1.4f, null, 25f, s * 1000); assertEquals(0f, t.speed(s * 1000)) }
+    }
+    @Test fun realMovementShows() {
+        val t = Turn(); for (s in 0L..3) t.measured(1.4f, .4f, 5f, s * 1000); assertEquals(5f, t.speed(3000)); assertEquals(5f, t.due(3000)?.kmh)
+        for (s in 4L..8) t.measured(22f, 1.5f, 6f, s * 1000); assertEquals(79.2f, t.speed(8000)!!, .1f)
+        t.due(8000); t.measured(0f, .2f, 6f, 9000); assertEquals(0f, t.speed(9000)); assertEquals(false, t.moving); assertEquals(0f, t.due(9000)?.kmh)
+        for (s in 10L..14) t.measured(1.4f, .4f, 5f, s * 1000); t.due(14_000); assertEquals(0f, t.due(40_000)?.kmh)
+    }
 }

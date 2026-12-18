@@ -82,6 +82,7 @@ export class Room {
     if (!engine.collecting) return;
     const area = parseArea(body, now);
     if (area) engine.location.nearby(area.lat, area.lon, now, area.acc);
+    if (page || typeof run === 'number' || move?.kmh !== undefined) engine.location.measuresSpeed(now);
     if (!move) return;
     engine.location.move(move, now);
     // Suunta ja nopeus lähtevät heti omana pienenä viestinä, ei seuraavan päivityksen mukana.

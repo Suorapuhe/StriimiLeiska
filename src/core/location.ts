@@ -100,6 +100,8 @@ export class LocationGate {
   private raw: { point: Point; at: number } | null = null;
   /** Suunta puhelimen kompassista ja nopeus GPS:stä juuri nyt. Ei tallenneta. */
   private now: { deg?: number; kmh?: number; at: number } | null = null;
+  /** Milloin kuultiin laitteesta, joka mittaa nopeuden itse. Silloin sitä ei lasketa paikoista, koska paikka heittelee sisällä. */
+  private gaugeAt: number | null = null;
   private demo: { from: number; step: number } | null = null;
   /** Lopetusruutu: reitti ei enää kasva, joten kotimatka ei näy. */
   frozen = false;
@@ -137,6 +139,7 @@ export class LocationGate {
   speedKmh(now: number): number | null {
     const last = this.track.at(-1);
     if (!last || this.save.hidden) return null;
+    if (this.gaugeAt !== null && now - this.gaugeAt < SPEED_HIDE_MS) return 0; // oikea nopeus tulee live()-tiedosta
     const age = now - this.cfg.delaySeconds * 1000 - last.at;
     if (age > SPEED_HIDE_MS) return null;
     // Puhelin lähettää harvoin, kun se on paikallaan.
@@ -265,6 +268,7 @@ export class LocationGate {
     if (!this.enabled && this.save.heardAt === undefined) return null;
     return this.current && !this.save.hidden ? this.heading : 0;
   }
+  measuresSpeed(now: number) { this.gaugeAt = now; }
   move({ deg, kmh }: { deg?: number; kmh?: number }, now: number) {
     this.now = { deg: deg === undefined ? undefined : Math.round(deg) % 360, kmh: kmh === undefined ? undefined : kmh < 1 ? 0 : Math.round(kmh * (kmh < 10 ? 10 : 1)) / (kmh < 10 ? 10 : 1), at: now };
   }
@@ -290,7 +294,7 @@ export class LocationGate {
   expired(now: number) { return now - (this.save.heardAt ?? now) > NEW_START_MS; }
   /** Asetusten tallennus ei saa pimentää karttaa. Paikka käy uudelleen läpi viiveen ja uudet alueet. */
   takeOver(old: LocationGate) {
-    this.raw = old.raw; this.city = old.city; this.now = old.now;
+    this.raw = old.raw; this.city = old.city; this.now = old.now; this.gaugeAt = old.gaugeAt;
     if (old.raw) this.pending = [{ ...old.raw, ...(this.save.hidden ? { area: true } : {}) }];
   }
 
@@ -448,10 +452,10 @@ function power(b: Record<string, unknown>) {
   return { ...(battery === undefined ? {} : { battery }), ...(charging === undefined ? {} : { charging }) };
 }
 
-/** Puhelimen suunta asteina ja nopeus: { dir: 0–360, kmh } */
+/** Puhelimen suunta asteina ja GPS:n nopeus: { dir: 0–360, kmh }. OwnTracksissa nopeus on `vel`. */
 export function parseMove(body: unknown) {
   if (!body || typeof body !== 'object') return null;
-  const b = body as Record<string, unknown>, deg = num(b.dir, 0, 360), kmh = num(b.kmh, 0, MAX_KMH);
+  const b = body as Record<string, unknown>, deg = num(b.dir, 0, 360), kmh = num(b.kmh, 0, MAX_KMH) ?? num(b.vel, 0, MAX_KMH);
   return deg === undefined && kmh === undefined ? null : { deg, kmh };
 }
 

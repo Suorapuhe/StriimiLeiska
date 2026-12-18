@@ -602,3 +602,12 @@ test('näkymä kertoo, kauanko valittua viivettä on jäljellä', () => {
   event({ type: 'location', lat: 61.5, lon: 23.76 }, 0); engine.tick(30_000);
   assert.deepEqual([engine.dashboard(30_000).location, engine.dashboard(30_000).mapWait], ['soon', 90]);
 });
+
+test('nopeus tulee GPS:stä: paikan heittely sisällä ei näytä liikettä', () => {
+  const { engine } = setup(on()), room = new Room({ engine: () => engine, role: (k) => k as never });
+  const at = (m: number, t: number, extra: object) => { room.phone({ lat: 61.5 + m / 111_195, lon: 23.76, acc: 40, ...extra }, t); engine.tick(t); return [engine.publicState(t).speedKmh, engine.location.live(t).kmh]; };
+  // Sovellus ilman nopeutta (vanha versio) ja nopeuden kanssa
+  for (let i = 0; i < 20; i++) assert.deepEqual(at(i % 2 ? 29 : 0, i * 10_000, { run: 1 }), [0, null]);
+  assert.deepEqual(at(0, 200_000, { run: 1, kmh: 0 }), [0, 0]); assert.deepEqual(at(14, 210_000, { run: 1, kmh: 5 }), [0, 5]);
+  assert.deepEqual(at(28, 220_000, { _type: 'location', vel: 7 }), [0, 7], 'OwnTracks');
+});
