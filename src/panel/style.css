@@ -37,6 +37,7 @@ section button { margin: 0 8px 8px 0; }
 .panel #mic { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 92px; padding: 10px 22px; background: #33414f; border: 4px solid #fff; border-radius: 16px; }
 #mic b { font-size: clamp(38px, 10.500vw, 54px); font-weight: 700; font-style: italic; line-height: 1; }
 #mic span { font-size: 19px; white-space: normal; text-align: right; line-height: 1.1; }
+.panel #mic[hidden] { display: none; }
 .panel #mic.on { background: #14713f; }
 .panel #mic.off { background: var(--stop); }
 #scenes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--card); border-radius: 14px; }
@@ -93,7 +94,7 @@ section button { margin: 0 8px 8px 0; }
 #help dt { font-weight: 700; overflow-wrap: anywhere; }
 #help dd { margin: 0; color: #cfd9e2; }
 @media (min-width: 820px) {
-  .deck { grid-template-columns: 1fr 1fr; align-items: stretch; }
+  .deck { grid-template-columns: repeat(auto-fit, minmax(380px, 1fr)); align-items: stretch; }
   #tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   #mic b { font-size: 46px; }
 }

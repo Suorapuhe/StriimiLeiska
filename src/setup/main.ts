@@ -161,7 +161,7 @@ function obsOverlay(base: string) {
   };
   for (const i of [password, mics]) i.addEventListener('input', check);
   check();
-  return secret('Overlay OBS:ään', 'Lisää selainlähteeksi koossa 1920 x 1080. Täytä kentät ennen kopiointia, niin mikki mykistyy tauolla ja !start sekä !stop ohjaavat lähetystä. Salasanaa ei tallenneta eikä lähetetä meille.', url,
+  return secret('Overlay OBS:ään', 'Lisää selainlähteeksi koossa 1920 x 1080. Kentät ovat vapaaehtoiset: niillä mikki mykistyy itsestään tauolla ja !start sekä !stop ohjaavat lähetystä. Puhelimen kuva ei kulje tätä kautta, vaan se lisätään OBS:ään erikseen. Salasanaa ei tallenneta eikä lähetetä meille.', url,
     field('OBS:n WebSocket-salasana', password, 'OBS: Työkalut > WebSocket-palvelimen asetukset. Ota palvelin käyttöön, portti 4455.'),
     field('Mykistettävän äänilähteen nimi', mics, 'Täsmälleen kuten OBS:n äänimikserissä. Useampi pilkulla.'), status);
 }

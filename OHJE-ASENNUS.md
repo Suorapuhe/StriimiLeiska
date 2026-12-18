@@ -90,4 +90,4 @@ Jokainen kirjautunut kanava saa omat avaimet, asetukset, tason ja tiedot, eivät
 - **"Kanava ei ole sallittujen listalla":** tarkista `ALLOWED_CHANNELS`.
 - **Avain vuoti:** paina **Vaihda kaikki avaimet**. Vanhat osoitteet lakkaavat heti.
 - **`!stop` ei lopeta lähetystä:** lähetät suoraan puhelimesta Kickiin, tai OBS-kytkentä puuttuu osoitteesta.
-- **Mikin nappi on harmaa:** OBS:n WebSocket-palvelin ei ole päällä, salasana on väärä tai äänilähteen nimi on eri kuin OBS:ssä. Jos lähetät puhelimen sovelluksella ilman OBS:ää, mykistä mikki siitä sovelluksesta.
+- **Näkymässä lukee OBS ei vastaa:** OBS:n WebSocket-palvelin ei ole päällä, salasana on väärä tai äänilähteen nimi on eri kuin OBS:ssä. Jos lähetät puhelimen sovelluksella ilman OBS:ää, mykistä mikki siitä sovelluksesta.

@@ -68,7 +68,7 @@ Sama lista on striimaajan näkymässä kohdassa **Kaikki komennot**. Vain striim
 | `!vote`, `!vote 60`, `!vote stop` | 1/2-äänestys. Alkaa myös itsestään, kun kolme eri katsojaa kirjoittaa 1 tai 2 |
 | `!poll Minne? Satama, Tori` | Polli, chat vastaa A, B, C |
 | `!start`, `!live`, `!brb`, `!stop` | Aloitus, kuva auki, tauko ja lopetus. Mikki on mykkä aina, kun kuva on piilossa. |
-| `!mute`, `!unmute` | Mikki mykäksi tai auki. Sama iso nappi on striimaajan näkymässä (näppäin M). Vaatii OBS-kytkennän. |
+| `!mute`, `!unmute` | Mikki mykäksi tai auki OBS:ssä. Vaatii OBS-kytkennän. Yleensä helpompi on striimisovelluksen oma mykistys. |
 | `!poll stop` | Lopettaa pollin |
 | `!health hide`, `!health show` | Piilottaa tai näyttää sykkeen ja askeleet |
 | `!subathon start`, `pause`, `resume`, `off`, `add 10` | Subathon-kello |

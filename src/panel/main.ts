@@ -67,26 +67,25 @@ $('form').addEventListener('submit', (e) => {
   if (text.startsWith('!') ? command(text) : send({ type: 'say', text })) input.value = '';
 });
 
-const toggleMic = () => { if (dash) command(dash.mic.manual ? '!unmute' : '!mute'); };
-$('mic').addEventListener('click', toggleMic);
-// Pikanäppäin tietokoneella, kun et ole kirjoittamassa.
-addEventListener('keydown', (e) => {
-  if (e.key.toLowerCase() === 'm' && !e.repeat && !e.ctrlKey && !e.metaKey && !e.altKey && !(e.target as Element).closest?.('input, textarea')) toggleMic();
-});
-/** Iso nappi näyttää OBS:n vahvistaman tilan. Mykkä luvataan vain, kun OBS on sen vahvistanut. */
+$('mic').addEventListener('click', () => { if (dash) command(dash.mic.manual ? '!unmute' : '!mute'); });
 /** Näkyy vain, kun kuva kulkee OBS:n kautta: muuten ei ole mitään käynnistettävää. */
 const fix = button('Korjaa ääni ja kuva', () => command('!fix'));
 fix.hidden = true;
 
+/** Mikin saa mykäksi striimisovelluksesta. Tämä näkyy vain, kun OBS on mykistänyt mikin, jotta se ei jää vahingossa kiinni. */
 function renderMic(alarms: string[]) {
   fix.hidden = dash!.mic.link !== 'ok';
   const { manual, link, muted } = dash!.mic, want = state!.micMuted;
+  $('mic').hidden = link === 'none' || !(manual || want || muted);
   const level = !online || link !== 'ok' || muted === null ? 'unknown' : muted ? 'off' : 'on';
-  const now = { unknown: link === 'none' ? 'OBS puuttuu' : 'Ei vahvistettu', off: 'Mikki mykkä', on: 'Mikki auki' }[level];
+  const now = { unknown: 'Ei vahvistettu', off: 'Mikki mykkä', on: 'Mikki auki' }[level];
   $('mic').className = level;
   $('mic').setAttribute('aria-pressed', String(manual));
-  $('mic').replaceChildren(el('b', '', now), el('span', '', link === 'none' ? 'Lisää OBS:n salasana asetussivulla' : manual ? 'Avaa painamalla' : want ? 'Aukeaa, kun kuva aukeaa' : 'Mykistä painamalla'));
-  if (want && link === 'none') alarms.push('Mykistä mikki itse, OBS puuttuu');
+  $('mic').replaceChildren(el('b', '', now), el('span', '', manual ? 'Avaa painamalla' : want ? 'Aukeaa, kun kuva aukeaa' : 'Avaa OBS:n mikseristä'));
+  // OBS:ssä käsin mykistettyä mikkiä ei avata täältä.
+  $<HTMLButtonElement>('mic').disabled = !manual && !want;
+  if (want && link === 'none') alarms.push('Mykistä mikki striimisovelluksesta');
+  else if (!want && link === 'error') alarms.push('OBS ei vastaa');
   else if (want && level !== 'off') alarms.push('Mikki voi olla auki!');
   else if (!want && level === 'off') alarms.push('Mikki on mykkä OBS:ssä');
 }
