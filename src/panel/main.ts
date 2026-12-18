@@ -77,6 +77,9 @@ for (const [scene, label, text] of [['start', 'Aloitus', '!start'], ['live', 'Li
   $('scenes').append(b);
 }
 
+$('collect').addEventListener('click', () => {
+  if (dash && (!dash.collecting || confirm('Lopetetaanko kaikki keräys? Jatkat painamalla puhelimen sovelluksessa Aloita.'))) send({ type: 'collect', on: !dash.collecting });
+});
 for (const area of ['town', 'rural']) $(`hide${area}`).addEventListener('click', () => send({ type: 'hidehere', area }));
 $('help').append(
   el('p', '', 'Komennot toimivat tässä ja Kickin chatissa. Chatissa niitä voivat käyttää vain striimaaja ja moderaattorit.'),
@@ -99,6 +102,7 @@ const TROUBLE = { off: 'Sijainti on pois päältä puhelimesta', weak: 'Paikka l
 function gpsNote() {
   const at = dash!.gpsAt;
   const t = dash!.gpsTrouble;
+  if (!dash!.collecting) return 'Keräys lopetettu';
   if (!at && !dash!.phoneAt) return 'Puhelin ei ole yhteydessä';
   if (!at || Date.now() - at > 3 * 60_000) return t ? TROUBLE[t.why] + (t.why === 'weak' && t.meters ? `, ${t.meters} m` : '') : at ? `GPS katkesi, ${ago(at)}` : 'Puhelin ei saa GPS-paikkaa';
   if (state!.info.weather && state!.info.place) return state!.info.weather;
@@ -114,9 +118,9 @@ function render() {
     ['Katsojat', k?.viewers != null ? number(k.viewers) : '–', !k ? 'Kick ei kytketty' : k.live ? 'Live' : 'Ei livenä', k?.live ? 'good' : 'idle'],
     ['Tilaajat', k?.subs != null ? number(k.subs) : '–', state.goal ? `Subigoalissa ${number(state.goal.current)}` : 'Ei subigoalia', 'idle'],
     ['Akku', b ? `${b.percent} %` : '–', !b ? 'Ei tietoa' : b.charging === null ? 'Laturi ei tiedossa' : b.charging ? 'Latautuu' : 'Ei laturissa', !b ? 'idle' : b.percent <= 20 || b.charging === false ? 'bad' : 'good'],
-    ['Kartta', PLACE[dash.location][0], dash.location === 'off' ? 'Piilota ensin koti alta' : dash.location === 'private' ? 'Näkyy, kun lähdet' : dash.location === 'hidden' ? 'Piilotit itse' : dash.location === 'soon' ? 'Näkyy viiveen jälkeen' : dash.location === 'nosignal' ? 'Puhelin ei lähetä paikkaa' : dash.mapBroken ? 'Overlay ei piirrä karttaa' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
-    ['Puhelin', ago(dash.phoneAt), state.info.net ? `${state.info.net.type ?? 'Verkko'}${state.info.net.bars === null ? '' : `, kenttä ${state.info.net.bars}/4`}` : 'GPS ja akku', link(dash.phoneAt, 3 * 60_000)],
-    ['Paikka', state.info.place?.split(',')[0] ?? 'Ei vielä', gpsNote(), !dash.gpsAt ? 'bad' : link(dash.gpsAt, 3 * 60_000) === 'bad' ? 'bad' : state.info.place ? 'good' : 'warn'],
+    ['Kartta', PLACE[dash.location][0], dash.location === 'off' ? 'Paina Näytä kartta' : dash.location === 'private' ? 'Suojattu paikka' : dash.location === 'hidden' ? 'Piilotit itse' : dash.location === 'soon' ? 'Näkyy viiveen jälkeen' : dash.location === 'nosignal' ? 'Puhelin ei lähetä paikkaa' : dash.mapBroken ? 'Overlay ei piirrä karttaa' : dash.safePlaces ? `Omia suojia ${dash.safePlaces}` : 'Katsojille', PLACE[dash.location][1]],
+    ['Puhelin', dash.collecting ? ago(dash.phoneAt) : 'Pois', state.info.net ? `${state.info.net.type ?? 'Verkko'}${state.info.net.bars === null ? '' : `, kenttä ${state.info.net.bars}/4`}` : 'GPS ja akku', link(dash.phoneAt, 3 * 60_000)],
+    ['Paikka', state.info.place?.split(',')[0] ?? 'Ei vielä', gpsNote(), !dash.collecting ? 'idle' : !dash.gpsAt ? 'bad' : link(dash.gpsAt, 3 * 60_000) === 'bad' ? 'bad' : state.info.place ? 'good' : 'warn'],
     ['Kello', state.health.heartRate ? `${state.health.heartRate} bpm` : ago(dash.watchAt), 'Syke ja askeleet', link(dash.watchAt, 20 * 60_000)],
     ['Kick', k ? (k.ok ? 'Kunnossa' : 'Ei vastaa') : '–', k?.lastAt ? `Tapahtuma ${Date.now() - k.lastAt < 60_000 ? 'äsken' : ago(k.lastAt)}` : 'Ei tapahtumia', !k ? 'idle' : k.ok ? 'good' : 'bad'],
     ['Overlay', dash.overlays ? 'Auki' : 'Ei auki', dash.overlays > 1 ? `${dash.overlays} ikkunaa` : 'Striimin kuva', dash.overlays ? 'good' : 'bad'],
@@ -133,6 +137,9 @@ function render() {
   if (dash.phoneAt && Date.now() - dash.phoneAt > 3 * 60_000) alarms.push('Puhelimen yhteys katkesi');
   else if (dash.gpsAt && Date.now() - dash.gpsAt > 3 * 60_000) alarms.push(dash.gpsTrouble ? TROUBLE[dash.gpsTrouble.why] : 'Puhelimen GPS katkesi');
   if (dash.mapBroken) alarms.push('Overlay ei pysty piirtämään karttaa. Ota OBS:ssä käyttöön selainlähteen laitteistokiihdytys');
+  $('collect').textContent = dash.collecting ? 'Lopeta keräys' : 'Aloita keräys';
+  $('collect').className = dash.collecting ? 'danger' : '';
+  $('collectnote').textContent = dash.collecting ? 'Lopettaa sijainnin, sykkeen, askeleet ja akun. Sammuttaa myös puhelimen lähetyksen.' : 'Keräys on lopetettu. Jatka painamalla puhelimen sovelluksessa Aloita. Jos käytät muuta ohjelmaa, paina tästä.';
   renderMic(alarms);
   for (const x of $('scenes').children as HTMLCollectionOf<HTMLElement>) x.setAttribute('aria-pressed', String(x.dataset.scene === state.scene));
   $('tiles').replaceChildren(...tiles.map(([name, value, note, level]) => el('div', `tile ${level}`, el('span', '', name), el('b', value.length > 10 ? 'long' : '', value), el('small', '', note))));
@@ -178,6 +185,13 @@ function button(label: string, run: () => void) {
   b.addEventListener('click', run);
   return b;
 }
+/** Suoja on vapaaehtoinen, mutta striimaaja saa tietää, jos kartta näyttää juuri nyt kodin tai muun suojatun paikan. */
+function showMap() {
+  const where = dash?.location;
+  const ask = where === 'private' ? 'Olet suojatussa paikassa. Suoja poistetaan tästä, ja katsojat näkevät kartalla, missä olet. Näytetäänkö kartta?'
+    : where === 'off' ? 'Et ole suojannut yhtään paikkaa. Katsojat näkevät kartalla, missä olet, myös jos olet kotona. Näytetäänkö kartta?' : '';
+  if (!ask || confirm(ask)) send({ type: 'showmap' });
+}
 function buttons(demo: boolean) {
   const group = (title: string, items: [string, () => void][]) => {
     const section = document.createElement('section'), h = document.createElement('h2');
@@ -185,8 +199,8 @@ function buttons(demo: boolean) {
     section.append(h, ...items.map(([label, run]) => button(label, run)));
     return section;
   };
-  const groups = GROUPS.map(([t, items]) => group(t, items.map(([l, c]) => [l, () => command(c)])));
-  groups[0]!.append(fix, button('Poista suojat', () => { if (confirm('Poistetaanko itse piilotetut paikat? Jos yhtään suojaa ei jää, kartta menee pois päältä.')) send({ type: 'showplaces' }); }));
+  const groups = GROUPS.map(([t, items]) => group(t, items.map(([l, c]) => [l, c === '!map show' ? showMap : () => command(c)])));
+  groups[0]!.append(fix, button('Poista suojat', () => { if (confirm('Poistetaanko itse piilotetut paikat? Ne voivat sen jälkeen näkyä kartalla.')) send({ type: 'showplaces' }); }));
   const tests = group(demo ? 'Demo' : 'Testaa ilmoitukset', [
     ...TESTS.map(([l, name]): [string, () => void] => [l, () => send({ type: 'test', name })]),
     ...(demo ? DEMO_COMMANDS : []).map(([l, c]): [string, () => void] => [l, () => command(c)]),

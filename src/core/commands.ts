@@ -38,10 +38,11 @@ const commands: Record<string, Command> = {
     return `Tehtävät näkyvät ${e.config.taskSeconds} sekuntia`;
   },
 
-  map(e, args) {
+  map(e, args, now, role) {
     if (args !== 'hide' && args !== 'show') return 'Muoto: !map hide tai !map show';
     e.location.setHidden(args === 'hide');
-    if (args === 'show' && !e.location.enabled) return 'Kartta tulee näkyviin, kun piilotat ensin kotisi striimaajan näkymästä';
+    // Moderaattori ei voi avata karttaa, jota striimaaja ei ole itse avannut kertaakaan.
+    if (args === 'show' && !e.location.enabled) { if (role !== 'owner') return 'Striimaajan pitää avata kartta ensin itse'; e.location.open(now); }
     return args === 'hide' ? 'Kartta piilotettu' : 'Kartta näkyvissä';
   },
 

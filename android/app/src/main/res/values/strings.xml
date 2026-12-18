@@ -3,6 +3,7 @@
     <string name="app_name" translatable="false">StriimiLeiska</string>
     <string name="state_empty">Avaa asetussivusi, kopioi kohta Android-sovellus ja paina alta Liitä osoite.</string>
     <string name="state_ready">Valmis. Paina Aloita ennen striimiä.</string>
+    <string name="state_stopped">Keräys lopetettiin striimaajan näkymästä. Paina Aloita, kun haluat jatkaa.</string>
     <string name="state_on">Lähetys päällä. Voit sulkea näytön tai avata striimisovelluksen.</string>
     <string name="start">Aloita</string>
     <string name="stop">Lopeta</string>

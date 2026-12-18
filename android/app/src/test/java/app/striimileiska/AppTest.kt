@@ -60,6 +60,7 @@ class AppTest {
         val l = JSONObject(Messages.location(60.1, 24.9, 5f, 1_800_000_000_999, Messages.Phone(80, null, "5G", 3)))
         assertEquals(1_800_000_000L, l.getLong("tst")); assertEquals(80, l.getInt("battery")); assertFalse(l.has("charging")); assertEquals("5G", l.getString("net")); assertEquals(3, l.getInt("signal"))
         assertFalse(JSONObject(Messages.location(60.1, 24.9, 5f, null, Messages.Phone(80, null, null, null))).has("tst"))
+        assertFalse(l.has("start")); assertEquals(true, JSONObject(Messages.status(Messages.Phone(80, null, null, null), start = true)).getBoolean("start"))
         val s = JSONObject(Messages.status(Messages.Phone(80, true, null, null)))
         assertFalse(s.has("lat")); assertEquals(true, s.getBoolean("charging")); assertFalse(s.has("net"))
         assertEquals("""{"daily_totals":[{"date":"2026-12-18","steps":9000}]}""", JSONObject(Messages.steps("2026-12-18", 9000)).toString().replace("""{"steps":9000,"date":"2026-12-18"}""", """{"date":"2026-12-18","steps":9000}"""))

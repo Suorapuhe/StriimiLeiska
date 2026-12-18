@@ -11,8 +11,8 @@ android {
         applicationId = "app.striimileiska"
         minSdk = 31
         targetSdk = 36
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 5
+        versionName = "0.1.4"
     }
     buildFeatures { buildConfig = true }
     if (keystore != null) {

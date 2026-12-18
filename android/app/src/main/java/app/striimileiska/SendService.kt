@@ -36,6 +36,8 @@ class SendService : Service() {
     private var sentFix: Location? = null
     private var sentAt = 0L
     private var askedAt = 0L
+    /** Palvelin on kuitannut aloituksen. Vasta sen jälkeen se voi myös lopettaa. */
+    private var begun = false
     @Volatile private var listenedAt = 0L
     private var statusAt = 0L
     private var told: Messages.Phone? = null
@@ -141,13 +143,14 @@ class SendService : Service() {
         val age = l?.let(::age) ?: Long.MAX_VALUE
         if (age > Fixes.FRESH_MS) Status.accuracy = null
         if (l != null && Fixes.usable(l.accuracy, age) && (moved || changed || now - sentAt > 30_000)) {
-            if (report(hub.post("/api/location", Messages.location(l.latitude, l.longitude, l.accuracy, l.time.takeIf { abs(now - age - it) < 60_000 }, phone)))) {
+            if (report(hub.post("/api/location", Messages.location(l.latitude, l.longitude, l.accuracy, l.time.takeIf { abs(now - age - it) < 60_000 }, phone, !begun)))) {
                 sentFix = l; sentAt = now; statusAt = now; told = phone; Status.sentAt = now; Status.phone = phone
             }
         } else if (changed || now - statusAt > 30_000) {
             // Sisällä GPS voi puuttua. Laturi ja yhteys lähtevät silti, ja laturin muutos heti.
-            if (report(hub.post("/api/location", Messages.status(phone, if (l != null && Fixes.usable(l.accuracy, age)) null else Fixes.reason(Status.gpsOn, saver(), l?.accuracy, age), l?.accuracy?.takeIf { age < Fixes.FRESH_MS })))) { statusAt = now; told = phone; Status.phone = phone }
+            if (report(hub.post("/api/location", Messages.status(phone, if (l != null && Fixes.usable(l.accuracy, age)) null else Fixes.reason(Status.gpsOn, saver(), l?.accuracy, age), l?.accuracy?.takeIf { age < Fixes.FRESH_MS }, !begun)))) { statusAt = now; told = phone; Status.phone = phone }
         }
+        if (!begun) return
         beat?.let { beat = null; report(hub.post("/api/health", Messages.heart(it))) }
         // Kellon omat askeleet, jos Health Connectista ei saada askelia. Molemmat yhtä aikaa hyppisivät edestakaisin.
         watchSteps?.takeIf { Status.useWatch(steps != null, Status.stepsState, Status.steps) && (it != watchSent && now - watchAt > 20_000 || now - watchAt > 10 * 60_000) }?.let {
@@ -168,7 +171,12 @@ class SendService : Service() {
         }
     }
 
-    private fun report(result: Status.Net): Boolean { Status.net = result; return result == Status.Net.OK }
+    private fun report(result: Status.Net): Boolean {
+        if (result == Status.Net.STOPPED) { if (begun) { Vault(this).sending = false; stopSelf(); Status.stoppedRemotely = true }; return false }
+        Status.net = result
+        if (result == Status.Net.OK) begun = true
+        return result == Status.Net.OK
+    }
 
     private fun phone(): Messages.Phone {
         val (battery, charging) = battery()

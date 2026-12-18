@@ -120,6 +120,7 @@ for (const [path, kind] of [['/api/health', 'health'], ['/api/location', 'phone'
     const key = sensorKey(c.req.header('authorization'))!, body: unknown = await c.req.json().catch(() => null);
     if (body === null) return c.text('Sisältö ei ole JSONia', 400);
     const ok = await channel(c.env, split(key)![1]!).sensor(kind, key, body);
+    if (ok === 'stop') c.header('X-StriimiLeiska', 'stop');
     return ok ? c.json([]) : c.text('Avain ei kelpaa', 401); // OwnTracks odottaa JSON-listaa
   });
 }

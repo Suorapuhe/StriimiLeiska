@@ -131,6 +131,8 @@ Oma APK: asenna JDK 21 ja Android SDK ja aja kansiossa `android`:
 
 Livesijainti on oikea riski. Lue tämä ennen kuin kytket kartan päälle.
 
+Kartta on aluksi pois. Se tulee näkyviin, kun painat striimaajan näkymässä **Näytä kartta** tai suojaat jonkin paikan. Suojat ovat vapaaehtoisia. Jos avaat kartan ilman suojaa, katsojat näkevät missä olet, myös kotona. Lopetusruutu ei silti näytä kotia.
+
 **Mitä suoja tekee**
 
 - Piilotetulla alueella koordinaatteja, reittiä ja nopeutta ei lähetetä overlayhin lainkaan. Kartta katoaa.

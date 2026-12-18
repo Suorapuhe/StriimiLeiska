@@ -82,7 +82,7 @@ class MainActivity : Activity() {
     private fun draw() {
         val ready = vault.address != null
         val on = Status.running
-        text(R.id.state, getString(if (!ready) R.string.state_empty else if (on) R.string.state_on else R.string.state_ready))
+        text(R.id.state, getString(if (!ready) R.string.state_empty else if (on) R.string.state_on else if (Status.stoppedRemotely) R.string.state_stopped else R.string.state_ready))
         for (id in listOf(R.id.toggle, R.id.panel, R.id.lines, R.id.battery, R.id.forget)) show(id, ready)
         text(R.id.toggle, getString(if (on) R.string.stop else R.string.start))
         paint(R.id.toggle, if (on) R.color.stop else R.color.sun, if (on) R.color.text else R.color.on_sun)

@@ -51,7 +51,7 @@ Avaa osoitteesi ja paina **Kirjaudu Kickillä**. Saat omat avaimesi ja osoitteet
 
 ## 5. Suojaa kotisi ennen ensimmäistä striimiä
 
-1. Lisää asetussivulla kotisi piilotettavaksi alueeksi. Kaupungissa vähintään 300 m, haja-asutusalueella vähintään 3 km.
+1. Suositus: lisää asetussivulla kotisi piilotettavaksi alueeksi. Ilman sitä kartan saa näkyviin napilla **Näytä kartta**, mutta katsojat näkevät myös kotisi. Kaupungissa vähintään 300 m, haja-asutusalueella vähintään 3 km.
 2. Valitse lähtöpaikan automaattinen piilotus. Se suojaa hotellin, jota et ole lisännyt.
 3. Tee testistriimi, jota muut eivät näe, ja kävele ulos alueelta ja takaisin.
 

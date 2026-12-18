@@ -128,7 +128,7 @@ test('Piilota tämä paikka: poistaa myös jo näkyneen reitin, eikä paljasta k
   const dash = engine.dashboard(3000);
   assert.equal(dash.location, 'private'); assert.equal(dash.safePlaces, 1);
   assert.ok(!JSON.stringify(dash).includes('60.'));
-  engine.location.clearSafePlaces();
+  engine.location.clearSafePlaces(1_210_000);
   event({ type: 'location', lat: north(3010), lon: HOME.lon }, 4000); engine.tick(4000);
   assert.ok(engine.publicMap().position);
 });
@@ -303,7 +303,7 @@ test('kodin piilottaminen napista kytkee kartan, ja koti pysyy piilossa', () => 
   assert.equal(engine.dashboard(400_000).location, 'private');
   walk(60.5, 400_000); assert.deepEqual(engine.publicMap(), { position: null, route: [], pins: [] });
   walk(60.55, 810_000); assert.equal(engine.dashboard(1_210_000).location, 'visible'); assert.ok(engine.publicMap().position);
-  engine.location.clearSafePlaces(); assert.equal(engine.publicMap().position, null, 'ilman piilotettua kotia kartta on taas pois');
+  engine.location.clearSafePlaces(1_210_000); assert.equal(engine.publicMap().position, null, 'ilman piilotettua kotia kartta on taas pois');
 });
 
 test('puhelin kertoo, miksi paikkaa ei tule, ja syy poistuu, kun paikka löytyy', () => {
@@ -323,4 +323,50 @@ test('striimaajalle ei luvata karttaa ennen kuin katsojat näkevät sen', () => 
   assert.equal(engine.dashboard(1000).location, 'soon'); assert.equal(engine.publicMap().position, null);
   for (let t = 10_000; t <= 200_000; t += 10_000) { event({ type: 'location', lat: 60.6, lon: 25.5 }, t); engine.tick(t); }
   assert.equal(engine.dashboard(200_000).location, 'visible'); assert.ok(engine.publicMap().position);
+});
+
+test('kartan saa näkyviin ilman yhtään suojaa, mutta vain striimaajan omasta valinnasta', () => {
+  const { engine, event, say } = setup();
+  const stay = (lat: number, from: number, to: number) => { for (let t = from; t <= to; t += 10_000) { event({ type: 'location', lat, lon: 25.5 }, t); engine.tick(t); } };
+  stay(60.5, 0, 200_000);
+  assert.equal(engine.publicMap().position, null);
+  say('m', '!map show', 200_000, 'mod'); assert.equal(engine.dashboard(200_000).location, 'off', 'moderaattori ei avaa');
+  assert.equal(engine.location.open(200_000, true), true);
+  stay(60.5, 210_000, 400_000);
+  assert.ok(engine.publicMap().position, 'näkyy myös lähtöpaikassa'); assert.equal(engine.dashboard(400_000).location, 'visible');
+  event({ type: 'live', on: true }, 400_000); stay(60.5, 410_000, 600_000);
+  assert.ok(engine.publicMap().position, 'liven alku ei piilota sitä uudelleen');
+  say('m', '!map hide', 600_000, 'mod'); assert.equal(engine.publicMap().position, null);
+  // Suojan voi ottaa käyttöön milloin vain, ja se voittaa avauksen.
+  engine.location.open(600_000, true); stay(60.5, 610_000, 800_000); assert.ok(engine.publicMap().position);
+  engine.location.hideHere(800_000, false); assert.deepEqual(engine.publicMap(), { position: null, route: [], pins: [] });
+});
+
+test('lopetusruutu ei näytä kotia, vaikka striimaaja näytti sen kartalla', () => {
+  const { engine, event, say } = setup({ map: { delaySeconds: 0, decimals: 5 } });
+  event({ type: 'location', lat: 60.5, lon: 25.5 }, 0); engine.tick(0);
+  engine.location.open(0, true);
+  let t = 10_000;
+  for (let m = 0; m <= 5000; m += 50, t += 10_000) { event({ type: 'location', lat: 60.5 + m / 111_195, lon: 25.5 }, t); engine.tick(t); }
+  const near = (p: [number, number], lat: number) => Math.abs(p[1] - lat) * 111_195 < 500;
+  assert.ok(engine.publicMap().route.flat().some((p) => near(p, 60.5)), 'livessä koti näkyi');
+  say('o', '!stop', t, 'owner'); engine.tick(t);
+  const route = engine.publicMap().route.flat();
+  assert.ok(route.length > 10); assert.ok(!route.some((p) => near(p, 60.5) || near(p, 60.5 + 5000 / 111_195)));
+});
+
+test('keräyksen lopetus unohtaa tiedot heti, eikä uusia oteta vastaan', () => {
+  const a = setup(on());
+  const feed = (h: ReturnType<typeof setup>, t: number) => {
+    h.event({ type: 'location', lat: 60.5, lon: 25.5 }, t); h.event({ type: 'phone', battery: 80, net: '5G' }, t); h.event({ type: 'health', heartRate: 90, steps: 500 }, t);
+    h.event({ type: 'place', city: 'Tampere', country: 'Suomi', tz: null }, t); h.engine.tick(t);
+  };
+  feed(a, 0); assert.ok(a.engine.publicMap().position);
+  const empty = (h: ReturnType<typeof setup>, t: number) => {
+    const s = h.engine.publicState(t), d = h.engine.dashboard(t);
+    assert.deepEqual([h.engine.publicMap().position, s.info.battery, s.info.net, s.info.place, s.info.weather, s.health.heartRate, s.health.steps, d.phoneAt, d.gpsAt, d.collecting, h.engine.location.areaPoint], [null, null, null, null, null, null, null, null, null, false, null]);
+  };
+  a.engine.collect(false, 1000); empty(a, 1000); feed(a, 2000); empty(a, 2000);
+  const b = setup(on(), structuredClone(a.engine.save())); feed(b, 3000); empty(b, 3000);
+  b.engine.collect(true, 4000); feed(b, 5000); assert.ok(b.engine.publicMap().position); assert.equal(b.engine.publicState(5000).health.heartRate, 90);
 });

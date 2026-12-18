@@ -325,3 +325,19 @@ test('chattiin kirjoitetaan vain striimaajan omalla luvalla, eikä avain näy mi
   p.send({ type: 'say', text: 'vielä' }); await p.until(() => reply().startsWith('EI LÄHETETTY: anna ensin lupa')); assert.equal(chats().length, count + 1);
   p.ws.close(); o.ws.close();
 });
+
+test('keräyksen voi lopettaa näkymästä, ja puhelin saa siitä tiedon', async () => {
+  const k = (await me((await login('kaveri')).cookie)).keys, auth = { authorization: `Bearer ${k.sensor}` };
+  const p = socket(k.control), o = socket(k.overlay), dash = () => p.messages.filter((m) => m.type === 'dash').at(-1)?.dash;
+  const phone = async (body: object) => (await post('/api/location', body, auth)).headers.get('x-striimileiska');
+  await p.until(() => dash());
+  assert.equal(await phone({ battery: 70 }), null); await o.until(() => o.state()?.info.battery);
+  o.send({ type: 'collect', on: false }); await new Promise((r) => setTimeout(r, 300)); assert.equal(dash().collecting, true, 'overlayn avain ei lopeta');
+  p.send({ type: 'collect', on: false }); await o.until(() => o.state().info.battery === null);
+  assert.equal(await phone({ battery: 71 }), 'stop');
+  assert.equal((await post('/api/health', { heartRate: 90 }, auth)).headers.get('x-striimileiska'), 'stop');
+  assert.equal(o.state().info.battery, null);
+  assert.equal(await phone({ battery: 72, start: true }), null, 'Aloita-nappi jatkaa');
+  await o.until(() => o.state().info.battery?.percent === 72);
+  p.ws.close(); o.ws.close();
+});

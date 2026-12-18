@@ -99,3 +99,4 @@ section button { margin: 0 8px 8px 0; }
 .panel.simple #status { font-size: 26px; font-weight: 600; margin: 18px 0; white-space: normal; color: #f4f7fa; }
 .panel.simple #status::before { display: none; }
 .simple #start, .simple #connect { width: 100%; min-height: 72px; font-size: 28px; font-weight: 700; background: var(--sun); color: #14110a; }
+.panel #collectnote { grid-column: 1 / -1; margin: 0; color: var(--dim); }

@@ -19,6 +19,7 @@ const MAX_SEEN = 5000;
 const FEED_SIZE = 3;
 const WEATHER_HIDE_MS = 3 * 3600_000;
 const CHAT_LINES = 40;
+const COLLECTED = new Set<StreamEvent['type']>(['location', 'phone', 'health', 'place', 'weather']);
 const EARLY_VOTE_MS = 20_000, VOTE_REST_MS = 20_000;
 /** Kickin rajapinta voi kertoa vanhaa tietoa hetken, joten yksi "ei livenä" -vastaus ei vielä riitä. */
 const LIVE_DOUBT_MS = 90_000;
@@ -50,6 +51,8 @@ export interface SavedState {
   micMuted?: boolean;
   calm?: boolean;
   healthHidden?: boolean;
+  /** Striimaaja lopetti puhelimen ja kellon tietojen keräyksen */
+  stopped?: boolean;
   camera?: boolean;
   /** Milloin askeleet luettiin viimeksi tämän striimin laskuriin. null = seuraava lukema on lähtötaso */
   stepsAt?: number | null;
@@ -119,6 +122,8 @@ export class Engine {
   /** Vain muistissa: chattia ei tallenneta levylle. */
   private early = new Map<string, { player: Player; text: string; at: number }>();
   private voteFrom = 0;
+  /** false = puhelimen ja kellon viestit hylätään, kunnes striimaaja aloittaa keräyksen uudelleen */
+  collecting = true;
   private gpsTrouble: GpsTrouble | null = null;
   private chatLines: ChatLine[] = [];
   private chatId = 0;
@@ -150,6 +155,7 @@ export class Engine {
     this.micManual = o.saved?.micMuted ?? false;
     this.calm = o.saved?.calm ?? false;
     this.healthHidden = o.saved?.healthHidden ?? false;
+    this.collecting = !o.saved?.stopped;
     this.streamXp = o.saved?.streamXp ?? 0;
     this.camera = o.saved?.camera ?? false;
     this.stepsAt = o.saved?.stepsAt ?? null;
@@ -168,9 +174,17 @@ export class Engine {
         subs: this.boards.subs.toJSON(),
       }, followers: this.followers, seen: [...this.seen], xp: this.xp.toJSON(), feed: this.feed, place: this.place, weather: this.weather,
       scene: { name: this.scene, endsAt: this.sceneEndsAt, stopping: this.stopping },
-      micMuted: this.micManual, calm: this.calm, healthHidden: this.healthHidden, streamXp: this.streamXp, camera: this.camera, stepsAt: this.stepsAt,
+      micMuted: this.micManual, calm: this.calm, healthHidden: this.healthHidden, stopped: !this.collecting, streamXp: this.streamXp, camera: this.camera, stepsAt: this.stepsAt,
       live: { on: this.live, at: this.liveAt, offAt: this.offAt },
     };
+  }
+  /** Lopetus poistaa heti myös viimeisimmät lukemat, joten ruudulle ei jää vanhoja tietoja. */
+  collect(on: boolean, now: number) {
+    if (this.collecting === on) return;
+    this.collecting = on;
+    if (on) return;
+    this.heart = this.steps = this.battery = this.net = this.gpsTrouble = this.place = this.weather = null;
+    this.location.forget(now);
   }
   /** Asetusten vaihto kesken striimin: siirtää myös sen, mitä ei tallenneta levylle. */
   takeOver(old: Engine) {
@@ -220,6 +234,7 @@ export class Engine {
 
   /** Palauttaa vastauksen komentoon tai null. */
   handle(e: StreamEvent, now: number): string | null {
+    if (!this.collecting && COLLECTED.has(e.type)) return null;
     const id = `${e.source}:${e.id}`;
     if (this.seen.has(id)) return null;
     this.seen.add(id);
@@ -514,7 +529,7 @@ export class Engine {
   dashboard(now: number): Omit<Dashboard, 'overlays' | 'kick' | 'mic' | 'botAt' | 'chatWrite' | 'mapBroken'> {
     return {
       chat: this.chatLines, missions: this.missions, location: this.location.status(now), safePlaces: this.location.safePlaces,
-      phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, gpsTrouble: this.gpsTrouble, areaReady: this.location.areaPoint !== null, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
+      phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, gpsTrouble: this.gpsTrouble, collecting: this.collecting, areaReady: this.location.areaPoint !== null, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
     };
   }
 

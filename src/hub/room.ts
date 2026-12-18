@@ -45,6 +45,8 @@ export class Room {
   /** `page` = viesti tuli selaimesta. Sovellus tietää akun ja paikan varmemmin, joten selain ei ohita sitä. */
   phone(body: unknown, now: number, page = false) {
     if (page && now - this.appAt < APP_FIRST_MS) return;
+    // Sovelluksen Aloita-nappi aloittaa myös keräyksen, jonka striimaaja lopetti näkymästä.
+    if (!page && (body as { start?: unknown } | null)?.start === true) this.o.engine().collect(true, now);
     const s = parseStatus(body, now);
     if (s && !page) this.appAt = now;
     if (s) this.input({ type: 'phone', ...s }, now);
@@ -112,14 +114,18 @@ export class Room {
         socket.send(JSON.stringify({ type: 'reply', text: reply ?? 'Tuntematon komento' }));
       } else if (msg.type === 'say' && typeof msg.text === 'string') {
         return this.say(msg.text, socket);
-      } else if (msg.type === 'hidehere' || msg.type === 'showplaces') {
+      } else if (msg.type === 'hidehere' || msg.type === 'showplaces' || msg.type === 'showmap') {
         // Ei chat-komentona: "olen kotona" ei kuulu julkiseen chattiin.
         const gate = this.o.engine().location;
         const area = msg.area === 'rural' ? 'rural' : 'town';
-        const text = msg.type === 'showplaces' ? (gate.clearSafePlaces(), gate.enabled ? 'Itse piilotetut paikat poistettu. Asetussivun alueet ovat yhä suojattuja.' : 'Suojat poistettu. Kartta on nyt pois, koska yhtään paikkaa ei ole suojattu. Suojaa koti, niin kartta toimii muualla.')
+        const text = msg.type === 'showmap' ? (gate.open(now, true) ? (gate.status(now) === 'visible' ? 'Kartta näkyy' : gate.status(now) === 'nosignal' ? 'Kartta on päällä ja tulee näkyviin, kun puhelin lähettää paikan' : 'Kartta on päällä ja tulee näkyviin viiveen jälkeen') : 'Kartta on päällä, mutta olet asetussivulla lisätyllä alueella. Poista alue asetussivulta tai lähde alueelta.')
+          : msg.type === 'showplaces' ? (gate.clearSafePlaces(now), gate.enabled ? 'Itse piilotetut paikat poistettu' : 'Suojat poistettu. Avaa kartta: Näytä kartta')
           : gate.hideHere(now, false, area) ? `Paikka piilotettu vähintään ${area === 'rural' ? '3 kilometrin' : '500 metrin'} säteellä. Kartta tulee näkyviin, kun lähdet alueelta.`
             : 'Puhelimelta ei ole tullut GPS-paikkaa 10 minuuttiin, joten paikkaa ei voitu piilottaa. Avaa puhelimen sovellus ja paina Aloita. Kartan saa pois: !map hide';
         socket.send(JSON.stringify({ type: 'reply', text }));
+      } else if (msg.type === 'collect' && typeof msg.on === 'boolean') {
+        this.o.engine().collect(msg.on, now);
+        socket.send(JSON.stringify({ type: 'reply', text: msg.on ? 'Keräys on päällä. Paina puhelimen sovelluksessa Aloita.' : 'Keräys lopetettu. Puhelimen ja kellon tietoja ei enää oteta vastaan, ja sovellus lopettaa lähetyksen.' }));
       } else if (msg.type === 'test' && typeof msg.name === 'string') {
         if (this.o.onTest) this.o.onTest(msg.name, now);
         const reply = this.o.onTest ? 'Testi lähetetty' : this.o.engine().test(msg.name, now);
@@ -138,6 +144,9 @@ export class Room {
     if (!send) return reply('EI LÄHETETTY: anna ensin lupa asetussivulla kohdassa Kirjoita chattiin');
     send(text).then(reply, () => reply('EI LÄHETETTY: yritä uudelleen'));
   }
+
+  /** Vastauksen otsake, josta sovellus tietää lopettaa. Muille ohjelmille siitä ei ole haittaa. */
+  get stopped() { return !this.o.engine().collecting; }
 
   /** Anturi ei saa koskaan tilaa eikä sijaintia. */
   private watchers() { return [...this.clients].filter((c) => c.role !== 'sensor'); }

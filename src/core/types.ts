@@ -110,6 +110,8 @@ export interface Dashboard {
   missions: PublicState['missions'];
   /** soon = puhelin on suojan ulkopuolella, mutta viive ei ole vielä kulunut, joten katsojat eivät näe karttaa */
   location: 'off' | 'hidden' | 'nosignal' | 'private' | 'soon' | 'visible';
+  /** false = striimaaja on lopettanut puhelimen ja kellon tietojen keräyksen */
+  collecting: boolean;
   /** Jokin auki oleva overlay ei pysty piirtämään karttaa */
   mapBroken: boolean;
   safePlaces: number;

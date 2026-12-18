@@ -213,11 +213,11 @@ export class Channel extends DurableObject<Env> {
   }
 
   /* ---- Puhelin ja kello ---- */
-  async sensor(kind: 'health' | 'phone', key: string, body: unknown): Promise<boolean> {
-    if (!this.active || !keyMatches(key, `${this.owner!.id}.${this.keys!.sensor}`)) return false;
+  async sensor(kind: 'health' | 'phone', key: string, body: unknown): Promise<'ok' | 'stop' | null> {
+    if (!this.active || !keyMatches(key, `${this.owner!.id}.${this.keys!.sensor}`)) return null;
     this.room[kind](body, Date.now());
     await this.save(!this.timer);
-    return true;
+    return this.room.stopped ? 'stop' : 'ok';
   }
 
   /* ---- KickBotin widget ---- */

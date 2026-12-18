@@ -32,6 +32,12 @@ export interface LocationSave {
   heardAt?: number;
   /** Striimi alkoi ilman tuoretta sijaintia: seuraava sijainti piilotetaan lähtöpaikkana */
   hideNext?: boolean;
+  /** Striimaaja avasi kartan itse, vaikka yhtään paikkaa ei ole suojattu */
+  open?: boolean;
+  /** Milloin striimaaja avasi kartan napista. Lähtöpaikkaa ei silloin piiloteta itsestään. */
+  shownAt?: number;
+  /** Poistetut suojat ja näytetty lähtöpaikka. Livessä ne saavat näkyä, lopetusruudun reitissä eivät koskaan. */
+  past?: { point: Point; radiusM: number; seed: [number, number]; at: number }[];
 }
 
 const MIN_MOVE_M = 6; // pienempi liike on GPS-kohinaa
@@ -47,6 +53,7 @@ const ROUTE_TTL_MS = 12 * 3600_000;
 export const SAFE_RADIUS_M = { town: 500, rural: 3000 };
 const SAFE_AUTO_TTL_MS = 36 * 3600_000;
 const MAX_SAFE = 30;
+const SHOWN_MS = 12 * 3600_000;
 const NEW_START_MS = 2 * 3600_000;
 const FRESH_MS = 10 * 60_000;
 /** Testinapin keksitty kävely Senaatintorilla. Ei koskaan striimaajan oma paikka. */
@@ -81,8 +88,8 @@ export class LocationGate {
     while (this.save.seeds.length < cfg.privacyZones.length) this.save.seeds.push([random(), random()]);
   }
 
-  /** Kartta toimii vasta, kun striimaaja on piilottanut ainakin yhden paikan: asetuksissa tai näkymän napilla. */
-  get enabled() { return this.cfg.enabled || this.safePlaces > 0; }
+  /** Uudessa asennuksessa kartta on pois, kunnes striimaaja avaa sen itse tai suojaa jonkin paikan. Suoja on vapaaehtoinen. */
+  get enabled() { return this.cfg.enabled || this.safePlaces > 0 || !!this.save.open; }
   get hidden() { return this.save.hidden; }
   get distanceM() { return this.save.distance; }
   toJSON() { return this.save; }
@@ -134,12 +141,37 @@ export class LocationGate {
   }
 
   get safePlaces() { return (this.save.safe ?? []).filter((z) => !z.auto).length; }
-  clearSafePlaces() { this.save.safe = (this.save.safe ?? []).filter((z) => z.auto); }
+  clearSafePlaces(now: number) { this.drop((z) => !z.auto, now); }
+  private drop(which: (z: NonNullable<LocationSave['safe']>[number]) => boolean, now: number) {
+    const all = this.save.safe ?? [];
+    this.save.safe = all.filter((z) => !which(z));
+    this.remember(all.filter(which), now);
+  }
+  private remember(zones: { point: Point; radiusM: number; seed: [number, number] }[], now: number) {
+    this.save.past = [...(this.save.past ?? []), ...zones.map(({ point, radiusM, seed }) => ({ point, radiusM: Math.max(END_RADIUS_M, radiusM), seed, at: now }))].slice(-MAX_SAFE);
+  }
+
+  /** Kartta näkyviin. Vain `here` poistaa suojan paikasta, jossa puhelin on nyt. Palauttaa false, jos asetussivun alue estää sen yhä. */
+  open(now: number, here = false): boolean {
+    this.save.open = true;
+    if (this.save.hidden) this.setHidden(false);
+    if (!here) return true;
+    this.save.shownAt = now; this.save.hideNext = false;
+    const p = this.raw?.point;
+    if (!p) return true;
+    this.drop((z) => inZone(z.point, z.radiusM, z.seed, p), now);
+    return !this.isPrivate(p);
+  }
 
   /** Piilottaa paikan, jossa puhelin on nyt. Palauttaa false, jos tuoretta sijaintia ei ole. */
   hideHere(now: number, auto: boolean, area: keyof typeof SAFE_RADIUS_M = 'town'): boolean {
     const radiusM = auto ? this.cfg.startZoneM : SAFE_RADIUS_M[area];
+    if (auto && this.raw && now - (this.save.shownAt ?? -Infinity) < SHOWN_MS) {
+      this.remember([{ point: this.raw.point, radiusM, seed: [this.random(), this.random()] }], now);
+      return false;
+    }
     if (!radiusM) return false;
+    if (!auto) this.save.shownAt = undefined;
     if (!this.raw || now - this.raw.at > FRESH_MS) { if (auto) this.save.hideNext = true; return false; }
     this.hideAt(this.raw.point, radiusM, now, auto);
     return true;
@@ -149,6 +181,8 @@ export class LocationGate {
   finish(now: number) {
     const last = this.raw?.point ?? this.save.route.at(-1)?.at(-1);
     if (last) this.hideAt(last, Math.max(END_RADIUS_M, this.cfg.startZoneM), now, true);
+    const past = this.save.past ?? [];
+    this.prune((p) => past.some((z) => inZone(z.point, z.radiusM, z.seed, p)));
     this.cut();
   }
 
@@ -158,16 +192,19 @@ export class LocationGate {
     // Automaattiset piilotukset eivät saa syrjäyttää striimaajan itse lisäämiä.
     this.save.safe = [...all.filter((z) => !z.auto).slice(-MAX_SAFE), ...all.filter((z) => z.auto).slice(-MAX_SAFE)];
     // Myös jo näkynyt reitti poistetaan alueelta.
+    this.prune((p) => this.isPrivate(p));
+    if (this.current && this.isPrivate(this.current)) this.cut();
+    else this.broken = true;
+  }
+  private prune(gone: (p: Point) => boolean) {
     const route: Point[][] = [];
     for (const line of this.save.route) {
       let part: Point[] = [];
-      for (const p of line) if (this.isPrivate(p)) { if (part.length) route.push(part); part = []; } else part.push(p);
+      for (const p of line) if (gone(p)) { if (part.length) route.push(part); part = []; } else part.push(p);
       if (part.length) route.push(part);
     }
     this.save.route = route;
-    this.save.pins = this.save.pins.filter((p) => !this.isPrivate(p.point));
-    if (this.current && this.isPrivate(this.current)) this.cut();
-    else this.broken = true;
+    this.save.pins = this.save.pins.filter((p) => !gone(p.point));
   }
 
   /** Striimaajalle kerrottava tila. Ei sisällä koordinaatteja. */
@@ -189,6 +226,14 @@ export class LocationGate {
     // Ilman karttaa ja puhelinta kompassilla ei ole mitään näytettävää.
     if (!this.enabled && this.save.heardAt === undefined) return null;
     return this.current && !this.save.hidden ? this.heading : 0;
+  }
+  /** Keräys loppui: paikka unohtuu heti. Jo näkynyt reitti jää, mutta lopetuspaikka ei näy lopetusruudussa. */
+  forget(now: number) {
+    if (this.raw) this.remember([{ point: this.raw.point, radiusM: END_RADIUS_M, seed: [this.random(), this.random()] }], now);
+    this.raw = this.area = this.demo = null;
+    this.pending = [];
+    this.save.heardAt = undefined;
+    this.cut();
   }
   get heardAt() { return this.raw?.at ?? null; }
 
@@ -224,6 +269,7 @@ export class LocationGate {
     }
     if (this.save.lastAt && now - this.save.lastAt > ROUTE_TTL_MS && this.save.route.length) this.reset();
     if (this.save.safe?.some((z) => z.auto && now - z.at > SAFE_AUTO_TTL_MS)) this.save.safe = this.save.safe.filter((z) => !z.auto || now - z.at <= SAFE_AUTO_TTL_MS);
+    if (this.save.past?.some((z) => now - z.at > SAFE_AUTO_TTL_MS)) this.save.past = this.save.past.filter((z) => now - z.at <= SAFE_AUTO_TTL_MS);
     const limit = now - this.cfg.delaySeconds * 1000;
     while (this.pending[0] && this.pending[0].at <= limit) { const p = this.pending.shift()!; if (p.area) this.area = p.point; else this.release(p.point, p.at, now); }
   }

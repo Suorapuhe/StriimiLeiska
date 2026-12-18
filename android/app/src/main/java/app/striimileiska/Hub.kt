@@ -17,7 +17,7 @@ class Hub(private val address: Address) {
             c.setRequestProperty("Content-Type", "application/json")
             c.outputStream.use { it.write(body.toByteArray()) }
             when (c.responseCode) {
-                in 200..299 -> { c.inputStream.use { it.readBytes() }; Status.Net.OK }
+                in 200..299 -> { c.inputStream.use { it.readBytes() }; if (c.getHeaderField("X-StriimiLeiska") == "stop") Status.Net.STOPPED else Status.Net.OK }
                 401 -> Status.Net.BAD_KEY
                 else -> Status.Net.OFFLINE
             }

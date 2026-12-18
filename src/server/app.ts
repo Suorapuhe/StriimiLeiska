@@ -49,6 +49,7 @@ export function createApp(o: AppOptions) {
       const body: unknown = await c.req.json().catch(() => null);
       if (body === null) return c.text('Sisältö ei ole JSONia', 400);
       room[read](body, Date.now());
+      if (room.stopped) c.header('X-StriimiLeiska', 'stop');
       return c.json([]); // OwnTracks odottaa JSON-listaa
     });
   }

@@ -68,8 +68,8 @@ function settings(c: Config) {
   const kicks = numberInput(c.subathon.kicksStep, 1, 1e6), kicksMin = numberInput(c.subathon.kicksStepSeconds / 60, 0, 1440);
   const delay = numberInput(c.map.delaySeconds, 0, 86_400);
 
-  const near: [string, string][] = [['400', 'Kaupunki, 400 m'], ['1000', 'Taajama, 1 km'], ['3000', 'Haja-asutus, 3 km'], ['5000', 'Hyvin harva asutus, 5 km']];
-  if (!near.some(([v]) => v === String(c.map.startZoneM))) near.push([String(c.map.startZoneM), c.map.startZoneM ? `Oma, ${c.map.startZoneM} m` : 'Pois päältä']);
+  const near: [string, string][] = [['400', 'Kaupunki, 400 m'], ['1000', 'Taajama, 1 km'], ['3000', 'Haja-asutus, 3 km'], ['5000', 'Hyvin harva asutus, 5 km'], ['0', 'Pois päältä']];
+  if (!near.some(([v]) => v === String(c.map.startZoneM))) near.push([String(c.map.startZoneM), `Oma, ${c.map.startZoneM} m`]);
   const start = select(String(c.map.startZoneM), near);
   const zones = el('div', 'zones');
   const addZone = (lat = '', lon = '', radius = '500') => {
@@ -97,7 +97,7 @@ function settings(c: Config) {
 
   const form = el('form', 'settings',
     el('h2', '', 'Kartta ja yksityisyys'),
-    el('p', '', 'Lisää ainakin kotisi. Kartta toimii vasta, kun alueita on vähintään yksi. Paikkakunta, sää ja kompassi näkyvät ilmankin. Alueen sisällä karttaa ei näytetä. Käytä kaupungissa vähintään 300 metrin ja haja-asutusalueella vähintään 3000 metrin sädettä.'),
+    el('p', '', 'Suojatun alueen sisällä karttaa ei näytetä. Suojat ovat vapaaehtoisia, mutta kodin lisäämistä suositellaan: muuten kartta voi näyttää katsojille, missä asut. Ilman suojia kartta avataan striimaajan näkymästä napilla Näytä kartta. Käytä kaupungissa vähintään 300 metrin ja haja-asutusalueella vähintään 3000 metrin sädettä.'),
     zones, el('div', 'line', here, button('Lisää käsin', () => addZone(), 'quiet')),
     field('Piilota striimin lähtöpaikka', start, 'Suojaa hotellin ja muun majoituksen, jota et ole lisännyt. Valitse haja-asutus, jos talosi on ainoita lähimailla. Kaupungin nimi ja sää näkyvät silti.'),
     field('Viive sekunteina', delay, 'Sijainti näkyy katsojille näin paljon myöhässä. Suositus vähintään 120.'),

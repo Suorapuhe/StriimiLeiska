@@ -6,6 +6,8 @@ object Status {
     @Volatile var sentAt: Long? = null
     @Volatile var net = Net.OK
     @Volatile var gpsOn = true
+    /** Striimaaja lopetti keräyksen näkymästä */
+    @Volatile var stoppedRemotely = false
     /** Paikan tarkkuus metreinä. null = paikkaa ei ole vielä saatu */
     @Volatile var accuracy: Int? = null
     /** Viimeksi perille mennyt puhelimen tila */
@@ -19,11 +21,11 @@ object Status {
     /** Kellon askeleet kelpaavat, kun Health Connect ei ole käytössä tai siellä ei ole askelia. Lähde ei vaihdu edestakaisin. */
     fun useWatch(healthOn: Boolean, state: StepsState, healthSteps: Long?) = !healthOn || (state != StepsState.READY && healthSteps == null)
 
-    enum class Net { OK, OFFLINE, BAD_KEY }
+    enum class Net { OK, OFFLINE, BAD_KEY, STOPPED }
     enum class StepsState { READY, OK, NONE, DENIED, ERROR }
     enum class HeartState { CONNECTING, OK, LOST, BLUETOOTH_OFF, DENIED, UNSUPPORTED }
 
     fun reset() {
-        sentAt = null; net = Net.OK; gpsOn = true; accuracy = null; phone = null; steps = null; watchSteps = null; stepsState = StepsState.READY; bpm = null; heartState = HeartState.CONNECTING
+        sentAt = null; net = Net.OK; stoppedRemotely = false; gpsOn = true; accuracy = null; phone = null; steps = null; watchSteps = null; stepsState = StepsState.READY; bpm = null; heartState = HeartState.CONNECTING
     }
 }
