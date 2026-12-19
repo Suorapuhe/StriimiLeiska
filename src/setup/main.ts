@@ -64,6 +64,8 @@ function select(value: string, options: [string, string][]) {
   return s;
 }
 
+const OLD_SERVER = /Invalid option|Unrecognized key|^sounds\.\w+: Invalid input/;
+
 function settings(c: Config) {
   const theme = select(c.theme, Object.entries(THEMES));
   const tick = (on: boolean) => { const i = el('input'); i.type = 'checkbox'; i.checked = on; return i; };
@@ -161,7 +163,7 @@ function settings(c: Config) {
     if (parsed.includes(null)) return say('Subigoalin pitää alkaa numerolla, esimerkiksi "100 Avantouinti".');
     const seconds = (i: HTMLInputElement, unit: number) => Math.round(Number(i.value) * unit);
     attempt(async () => {
-      const r = await post<{ errors: string[] }>('config', {
+      const patch = {
         theme: theme.value, xp: { ...c.xp, enabled: showXp.checked },
         hiddenWidgets: [...c.hiddenWidgets.filter((w) => w !== 'compass' && w !== 'player'), ...(showCompass.checked ? [] : ['compass']), ...(showPlayer.checked ? [] : ['player'])],
          missions: missions.value, voteAutoPeople: Math.round(Number(voteAuto.value)), voteSeconds: seconds(voteTime, 1), feedSeconds: seconds(feedTime, 1), taskSeconds: seconds(taskTime, 1), taskCooldownSeconds: seconds(taskWait, 60),
@@ -169,7 +171,15 @@ function settings(c: Config) {
         sounds: { ...Object.fromEntries(sounds.map((s) => [s.key, s.choice.value])), volume: Number(volume.value) },
         map: { ...c.map, enabled: privacyZones.length > 0, delaySeconds: Number(delay.value), startZoneM: Number(start.value), privacyZones },
         subathon: { ...c.subathon, startSeconds: seconds(hours, 3600), subSeconds: seconds(subMin, 60), giftSeconds: seconds(giftMin, 60), kicksStep: Math.round(Number(kicks.value)), kicksStepSeconds: seconds(kicksMin, 60) },
-      });
+      };
+      let r = await post<{ errors: string[] }>('config', patch);
+      // Sivu tarjoaa vain kelvollisia vaihtoehtoja. Jos palvelin ei tunne niitä, se on vielä päivittymässä.
+      for (let left = 15; left && r.errors.some((e) => OLD_SERVER.test(e)); left--) {
+        say('Palvelin päivittyy vielä. Tallennetaan itsestään uudelleen, pidä sivu auki.');
+        await new Promise((done) => setTimeout(done, 8000));
+        r = await post<{ errors: string[] }>('config', patch);
+      }
+      if (r.errors.some((e) => OLD_SERVER.test(e))) return say('Ei tallennettu. Palvelin käyttää vielä vanhaa versiota. Yritä muutaman minuutin päästä uudelleen.');
       say(r.errors.length ? `Ei tallennettu. ${r.errors.join(' ')}` : 'Tallennettu. Muutokset näkyvät striimissä heti.');
     })();
   });
