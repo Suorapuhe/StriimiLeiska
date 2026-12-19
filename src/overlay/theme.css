@@ -13,11 +13,6 @@
   --track: rgb(255 255 255 / .28); --cut: 0px; --border: 4px; --strip: linear-gradient(#1a63c4, #0c4da2 60%); --feed: #0c4da2;
   --land: #e9e6da; --road: #fff; --case: #b9b5a6; --sea: #8fc3e0; --park: #b5d3a0; --house: #d3cebd; --route: #0c4da2; --pin: #e0301e; --arrow: #16181a;
 }
-[data-theme='yo'] {
-  --plate: rgb(12 15 17 / .82); --deep: #0c0f11; --edge: transparent; --rim: #5b6468; --ink: #f4f1e8; --dim: #b9b8b0; --hi: #f2b632;
-  --two: #62b4dc; --cut: 10px; --border: 0px; --strip: rgb(12 15 17 / .82); --feed: rgb(12 15 17 / .9);
-  --land: #2b3134; --road: #8d9699; --case: #1a1e20; --sea: #2f6f8c; --park: #40583f; --house: #4c5558; --route: #f2b632; --pin: #e8553f; --arrow: #fff;
-}
 /* Seitsemän sävyteemaa. tests/themes.test.ts tarkistaa, että teksti erottuu niissä. */
 /* viininpunainen samettipinta ja ruusukultainen reuna */
 [data-theme='ruusukulta'] {
@@ -85,7 +80,6 @@ body { color: var(--ink); font-family: 'Barlow Condensed', 'Arial Narrow', sans-
 .plate { position: relative; isolation: isolate; padding: 14px 22px; --shape: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut)); }
 .plate::before, .plate::after { content: ''; position: absolute; inset: 0; z-index: -1; clip-path: var(--shape); background: var(--edge); }
 .plate::after { inset: var(--border); background: var(--plate); }
-[data-theme='yo'] .plate::before { display: none; }
 [data-theme='kyltti'] .plate::before { clip-path: none; border-radius: 14px; box-shadow: 0 6px 18px rgb(0 0 0 / .4); }
 [data-theme='kyltti'] .plate::after { clip-path: none; border-radius: 10px; box-shadow: inset 0 2px 0 rgb(255 255 255 / .28); }
 /* Pehmeät pyöristetyt kulmat */

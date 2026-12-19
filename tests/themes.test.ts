@@ -17,7 +17,7 @@ const contrast = (a: string, b: string) => { const [x, y] = [light(a), light(b)]
 
 // 4,5 on tavallisen tekstin raja. Oletusteeman suuri teksti (yli 24 px) saa käyttää suuren tekstin rajaa 3.
 test('jokaisella teemalla on värit, ja teksti erottuu pinnasta', () => {
-  assert.equal(Object.keys(THEMES).length, 10);
+  assert.equal(Object.keys(THEMES).length, 9);
   for (const name of Object.keys(THEMES)) {
     assert.equal(parseConfig({ theme: name }).theme, name);
     assert.ok(block(name), name);
@@ -29,6 +29,7 @@ test('jokaisella teemalla on värit, ja teksti erottuu pinnasta', () => {
     assert.ok(contrast(value(name, 'on-hi'), value(name, 'hi')) >= 4.5, `${name}: on-hi`);
   }
   assert.throws(() => parseConfig({ theme: 'tuntematon' }));
+  assert.equal(parseConfig({ theme: 'yo' }).theme, 'mustakulta', 'poistettu teema ei riko vanhoja asetuksia');
 });
 
 test('omaksi ääneksi kelpaa vain oma WAV, ei osoitetta eikä muuta tiedostoa', async () => {

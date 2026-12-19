@@ -37,6 +37,10 @@ const STEPS_FRESH_MS = 20 * 60_000;
 type BoardName = 'chatters' | 'kicks' | 'subs';
 const MAX_FOLLOWERS = 5000;
 
+/** Osat, jotka voi piilottaa kesken striimin */
+export type Part = 'compass' | 'player' | 'xp';
+type Shown = Partial<Record<Part, boolean>>;
+
 export interface SavedState {
   version: 1;
   subs: number;
@@ -55,6 +59,7 @@ export interface SavedState {
   micMuted?: boolean;
   calm?: boolean;
   healthHidden?: boolean;
+  shown?: Shown;
   /** Striimaaja lopetti puhelimen ja kellon tietojen keräyksen */
   stopped?: boolean;
   appAt?: number | null;
@@ -107,7 +112,17 @@ export class Engine {
   fixAt: number | null = null;
   private stepsAt: number | null = null;
   vote: { ballot: Ballot; endsAt: number; removeAt: number | null } | null = null;
-  healthHidden = false;
+  /** Kesken striimin napilla tai komennolla tehty valinta. Ohittaa asetuksen, kunnes asetukset tallennetaan. */
+  shown: Shown = {};
+  /** Näkyykö osa. Kompassi tarvitsee lisäksi sen, että kartta on päällä. */
+  shows(part: Part) { return this.shown[part] ?? (part === 'xp' ? this.config.xp.enabled : !this.config.hiddenWidgets.includes(part)); }
+  get healthHidden() { return !this.shows('player'); }
+  /** Asetukset sellaisina kuin ne nyt ovat voimassa, asetussivua varten */
+  currentConfig(): Config { return this.configWith(this.shows('compass')); }
+  private configWith(compass: boolean): Config {
+    const hidden = [...(compass ? [] : ['compass']), ...(this.shows('player') ? [] : ['player'])];
+    return { ...this.config, xp: { ...this.config.xp, enabled: this.shows('xp') }, hiddenWidgets: [...this.config.hiddenWidgets.filter((w) => w !== 'compass' && w !== 'player'), ...hidden] };
+  }
   private streamXp = 0;
   /** Onko Kick-live päällä. null = ei vielä tietoa */
   live: boolean | null = null;
@@ -161,7 +176,7 @@ export class Engine {
     if (o.saved?.scene) ({ name: this.scene, endsAt: this.sceneEndsAt, stopping: this.stopping } = o.saved.scene);
     this.micManual = o.saved?.micMuted ?? false;
     this.calm = o.saved?.calm ?? false;
-    this.healthHidden = o.saved?.healthHidden ?? false;
+    this.shown = o.saved?.shown ?? (o.saved?.healthHidden ? { player: false } : {});
     this.collecting = !o.saved?.stopped;
     this.appAt = o.saved?.appAt ?? null;
     this.streamXp = o.saved?.streamXp ?? 0;
@@ -182,7 +197,7 @@ export class Engine {
         subs: this.boards.subs.toJSON(),
       }, followers: this.followers, seen: [...this.seen], xp: this.xp.toJSON(), feed: this.feed, place: this.place, weather: this.weather,
       scene: { name: this.scene, endsAt: this.sceneEndsAt, stopping: this.stopping },
-      micMuted: this.micManual, calm: this.calm, healthHidden: this.healthHidden, stopped: !this.collecting, appAt: this.appAt, streamXp: this.streamXp, camera: this.camera, stepsAt: this.stepsAt,
+      micMuted: this.micManual, calm: this.calm, shown: this.shown, stopped: !this.collecting, appAt: this.appAt, streamXp: this.streamXp, camera: this.camera, stepsAt: this.stepsAt,
       live: { on: this.live, at: this.liveAt, offAt: this.offAt },
     };
   }
@@ -400,7 +415,7 @@ export class Engine {
     if (done) {
       this.alert('goal', 'Tehtävä suoritettu', m.text);
       this.earn('goal', reward);
-    } else if (this.config.xp.enabled) { this.xp.remove(reward); this.streamXp = Math.max(0, this.streamXp - reward); }
+    } else if (this.shows('xp')) { this.xp.remove(reward); this.streamXp = Math.max(0, this.streamXp - reward); }
   }
 
   private setBattery(percent: number | undefined, charging: boolean | undefined, now: number) {
@@ -409,7 +424,7 @@ export class Engine {
 
   private earn(kind: XpKind, amount: number, inStream = true) {
     const xp = Math.floor(amount + 1e-9);
-    if (!this.config.xp.enabled || !(xp > 0)) return;
+    if (!this.shows('xp') || !(xp > 0)) return;
     const level = this.xp.add(xp);
     if (inStream) this.streamXp += xp;
     this.onEffect({ type: 'xp', amount: xp, kind });
@@ -513,7 +528,7 @@ export class Engine {
     return {
       theme: this.config.theme, scene: this.scene, sceneEndsAt: this.sceneEndsAt, calm: this.calm, camera: this.camera, micMuted: this.micMuted, sounds: this.config.sounds,
       // Kompassi kulkee kartan mukana, ja !health hide vie koko boksin. Muut osat siirtyvät vapaalle paikalle.
-      hiddenWidgets: [...this.config.hiddenWidgets, ...(this.location.hidden || !this.location.enabled ? ['compass'] : []), ...(this.healthHidden ? ['player'] : [])],
+      hiddenWidgets: this.configWith(this.shows('compass') && this.location.enabled && !this.location.hidden).hiddenWidgets,
       info: {
         weather: !gone && this.weather && now - this.weather.at < WEATHER_HIDE_MS ? this.weather.text : null, tz: this.place?.tz ?? null,
         place: !gone && this.place ? `${this.place.city}, ${this.place.country}` : null,
@@ -528,14 +543,14 @@ export class Engine {
       goal: goal ? { current: this.subs, target: goal.target, label: goal.label } : null,
       subathon: this.subathon.view(now),
       missions,
-      missionXp: this.config.xp.enabled ? this.config.xp.perGoal : 0,
-      xp: this.config.xp.enabled ? this.xp.view() : null,
+      missionXp: this.shows('xp') ? this.config.xp.perGoal : 0,
+      xp: this.shows('xp') ? this.xp.view() : null,
       feed: this.config.feedSeconds ? this.feed.filter((f) => now - (f.at ?? -Infinity) < this.config.feedSeconds * 1000) : this.feed,
       slot: this.kickPoll?.view() ?? this.poll?.view() ?? null,
       vote: this.vote && { one: pc[0]!, two: pc[1]!, endsAt: this.vote.endsAt, ended: this.vote.removeAt !== null },
       summary: {
         km: km(this.location.distanceM),
-        xp: this.config.xp.enabled ? this.streamXp : null,
+        xp: this.shows('xp') ? this.streamXp : null,
         ...this.summary(),
       },
     };
@@ -544,7 +559,7 @@ export class Engine {
   dashboard(now: number): Omit<Dashboard, 'overlays' | 'kick' | 'mic' | 'botAt' | 'chatWrite' | 'mapBroken'> {
     return {
       chat: this.chatLines, missions: this.missions, location: this.away(now, APP_GONE_MS) && ['visible', 'last', 'rough'].includes(this.location.status(now)) ? 'nosignal' : this.location.status(now), safePlaces: this.location.safePlaces, mapWait: this.location.waitSeconds(now),
-      phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, gpsTrouble: this.gpsTrouble, collecting: this.collecting, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
+      phoneAt: Math.max(this.location.heardAt ?? 0, this.battery?.at ?? 0, this.net?.at ?? 0) || null, gpsAt: this.location.heardAt, gpsTrouble: this.gpsTrouble, collecting: this.collecting, shown: { compass: this.shows('compass'), player: this.shows('player'), xp: this.shows('xp') }, watchAt: Math.max(this.heart?.at ?? 0, this.steps?.at ?? 0) || null,
     };
   }
 

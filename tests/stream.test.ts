@@ -237,12 +237,12 @@ test('sykkeen piilotus ja rauhallinen tila säilyvät, eikä asetusten vaihto ka
   const { engine, event, say } = setup();
   event({ type: 'health', heartRate: 90 }, 0);
   say('o', '!health hide', 0, 'owner'); say('o', '!calm', 0, 'owner'); say('o', '!poll A? | B | C', 0, 'owner');
-  const next = setup({ theme: 'yo' }, JSON.parse(JSON.stringify(engine.save()))).engine;
+  const next = setup({ theme: 'peli' }, JSON.parse(JSON.stringify(engine.save()))).engine;
   assert.deepEqual([next.healthHidden, next.calm, next.poll], [true, true, null]);
   next.takeOver(engine);
   const s = next.publicState(1);
   assert.equal(s.slot?.title, 'A?');
-  assert.deepEqual([s.theme, s.health.heartRate], ['yo', null]);
+  assert.deepEqual([s.theme, s.health.heartRate], ['peli', null]);
 });
 
 test('kartan piilotus vie kompassin, ja sykkeen piilotus vie koko boksin', () => {
@@ -254,4 +254,18 @@ test('kartan piilotus vie kompassin, ja sykkeen piilotus vie koko boksin', () =>
   say('m', '!map show', 0, 'mod'); say('m', '!health show', 0, 'mod'); assert.deepEqual(hidden(), ['missions']);
   assert.equal(engine.publicState(0).xp, null, 'tasot pois');
   assert.deepEqual(engine.config.hiddenWidgets, ['missions'], 'asetus ei muutu');
+});
+
+test('kompassin, laatikon ja tasot voi piilottaa kesken striimin, ja valinta säilyy', () => {
+  const { engine, say } = setup({ hiddenWidgets: ['player'] });
+  say('o', '!map show', 0, 'owner'); say('v', '!compass hide'); say('v', '!levels hide');
+  assert.deepEqual(engine.dashboard(0).shown, { compass: true, player: false, xp: true }, 'katsoja ei voi piilottaa');
+  say('m', '!compass hide', 0, 'mod'); say('m', '!levels hide', 0, 'mod'); say('m', '!health show', 0, 'mod');
+  const next = setup({ hiddenWidgets: ['player'] }, JSON.parse(JSON.stringify(engine.save()))).engine;
+  for (const e of [engine, next]) {
+    assert.deepEqual(e.publicState(0).hiddenWidgets, ['compass']); assert.equal(e.publicState(0).xp, null);
+    assert.deepEqual([e.currentConfig().hiddenWidgets, e.currentConfig().xp.enabled], [['compass'], false], 'asetussivu näyttää saman');
+  }
+  say('m', '!compass show', 0, 'mod'); say('m', '!levels show', 0, 'mod');
+  assert.deepEqual(engine.publicState(0).hiddenWidgets, []); assert.ok(engine.publicState(0).xp);
 });

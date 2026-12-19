@@ -164,10 +164,30 @@ function render() {
   renderMic(alarms);
   for (const x of $('scenes').children as HTMLCollectionOf<HTMLElement>) x.setAttribute('aria-pressed', String(x.dataset.scene === state.scene));
   $('tiles').replaceChildren(...tiles.map(([name, value, note, level]) => el('div', `tile ${level}`, el('span', '', name), el('b', value.length > 10 ? 'long' : '', value), el('small', '', note))));
+  parts();
   const text = alarms.join('|');
   if ($('alarms').dataset.text !== text) { $('alarms').dataset.text = text; $('alarms').replaceChildren(...alarms.map((a) => el('p', '', a))); }
 }
 setInterval(render, 5000);
+
+/** Nappi kertoo tilan ja vaihtaa sen. */
+const PARTS = [['compass', 'Kompassi', '!compass'], ['player', 'Syke, askeleet ja nopeus', '!health'], ['xp', 'Tasot ja XP', '!levels']] as const;
+function partButtons() {
+  return PARTS.map(([part, label, cmd]) => {
+    const b = el('button', 'part', el('span', '', label), el('small', '', ''));
+    b.type = 'button'; b.dataset.part = part;
+    b.addEventListener('click', () => { if (dash) command(`${cmd} ${dash.shown[part] ? 'hide' : 'show'}`); });
+    return b;
+  });
+}
+function parts() {
+  for (const b of document.querySelectorAll<HTMLElement>('[data-part]')) {
+    const part = b.dataset.part as (typeof PARTS)[number][0], on = dash!.shown[part];
+    b.setAttribute('aria-pressed', String(on));
+    const off = dash!.location === 'off' || dash!.location === 'hidden';
+    b.lastElementChild!.textContent = !on ? 'Piilossa' : part === 'compass' && off ? 'Näkyy, kun kartta on päällä' : 'Näkyy';
+  }
+}
 
 /** Striimaaja näkee tehtävät aina, vaikka lista olisi piilossa katsojilta. */
 let shownTasks = '';
@@ -193,7 +213,7 @@ function chat() {
 }
 
 const GROUPS: [string, [string, string][]][] = [
-  ['Kartta ja ruutu', [['Piilota kartta', '!map hide'], ['Näytä kartta', '!map show'], ['Piilota syke, askeleet, nopeus', '!health hide'], ['Näytä syke, askeleet, nopeus', '!health show'], ['Toinen kamera', '!cam'], ['Rauhallinen tila', '!calm']]],
+  ['Kartta ja ruutu', [['Piilota kartta', '!map hide'], ['Näytä kartta', '!map show'], ['Toinen kamera', '!cam'], ['Rauhallinen tila', '!calm']]],
   ['Tehtävät ruudulla', [['Näytä', '!tasks'], ['Piilota', '!tasks hide']]],
   ['Äänestykset', [['1/2-äänestys', '!vote'], ['Lopeta 1/2', '!vote stop'], ['Lopeta polli', '!poll stop']]],
   ['Subathon', [['Aloita', '!subathon start'], ['Tauko', '!subathon pause'], ['Jatka', '!subathon resume'], ['+10 min', '!subathon add 10'], ['Happy hour x2', '!happyhour2'], ['Happy hour pois', '!happyhour off'], ['Pois', '!subathon off']]],
@@ -223,6 +243,9 @@ function buttons(demo: boolean) {
   };
   const groups = GROUPS.map(([t, items]) => group(t, items.map(([l, c]) => [l, c === '!map show' ? showMap : () => command(c)])));
   groups[0]!.append(fix, button('Poista suojat', () => { if (confirm('Poistetaanko itse piilotetut paikat? Ne voivat sen jälkeen näkyä kartalla.')) send({ type: 'showplaces' }); }));
+  const visible = group('Mitä ruudulla näkyy', []);
+  visible.append(...partButtons());
+  groups.splice(1, 0, visible);
   const tests = group(demo ? 'Demo' : 'Testaa ilmoitukset', [
     ...TESTS.map(([l, name]): [string, () => void] => [l, () => send({ type: 'test', name })]),
     ...(demo ? DEMO_COMMANDS : []).map(([l, c]): [string, () => void] => [l, () => command(c)]),
@@ -230,4 +253,5 @@ function buttons(demo: boolean) {
   if (!demo) tests.append(el('p', '', 'Näkyy overlayssa nimellä Testi. Ei muuta subigoalia, XP:tä tai kärkilistoja. Katsojat näkevät testin, jos olet livenä.'));
   groups.push(tests);
   $('groups').replaceChildren(...groups);
+  if (dash) parts();
 }

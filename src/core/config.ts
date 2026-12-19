@@ -14,7 +14,7 @@ export type SoundChoice = z.infer<typeof sound>;
 
 /** Teemat ja niiden nimet. Värit ovat tiedostossa src/overlay/theme.css. */
 export const THEMES = {
-  kyltti: 'Liikennekyltti', peli: 'Tumma pelipaneeli', yo: 'Yö',
+  kyltti: 'Liikennekyltti', peli: 'Tumma pelipaneeli',
   ruusukulta: 'Ruusukulta', laventeli: 'Laventeli', auringonlasku: 'Auringonlasku', revontulet: 'Revontulet',
   smaragdi: 'Smaragdi', jaakristalli: 'Jääkristalli', mustakulta: 'Musta ja kulta',
 } as const;
@@ -24,7 +24,8 @@ const seconds = z.number().int().min(0).max(86_400);
 
 export const configSchema = z.strictObject({
   port: z.number().int().min(1024).max(65_535).default(4747),
-  theme: z.enum(themes).default('kyltti'),
+  /** Poistettu teema "yo" vaihtuu lähimpään, jotta vanhat asetukset toimivat */
+  theme: z.preprocess((v) => (v === 'yo' ? 'mustakulta' : v), z.enum(themes)).default('kyltti'),
   /** Widgetit, joita ei näytetä: esim. ["missions", "compass"] */
   hiddenWidgets: z.array(z.string()).default([]),
   map: z.strictObject({

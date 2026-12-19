@@ -104,3 +104,8 @@ section button { margin: 0 8px 8px 0; }
 .panel.simple #status::before { display: none; }
 .simple #start, .simple #connect { width: 100%; min-height: 72px; font-size: 28px; font-weight: 700; background: var(--sun); color: #14110a; }
 .panel #collectnote { grid-column: 1 / -1; margin: 0; color: var(--dim); }
+/* Ruudun osat: nappi kertoo, näkyykö osa katsojille */
+.panel #groups .part { display: grid; align-content: start; white-space: normal; gap: 2px; text-align: left; line-height: 1.15; background: #33414f; border-left: 6px solid #6b7d8e; }
+.panel #groups .part small { font-size: 17px; font-weight: 500; color: var(--dim); }
+.panel #groups .part[aria-pressed='true'] { border-left-color: #6fe29a; }
+.panel #groups .part[aria-pressed='true'] small { color: #6fe29a; }

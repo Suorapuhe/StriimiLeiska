@@ -12,13 +12,22 @@ Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, k�
 
 > **Tila:** asennus Cloudflareen, Kick-kirjautuminen ja chatin viestit on kokeiltu oikealla Kick-tilillä. Overlay ja kartta on kokeiltu OBS 33:ssa Linuxissa ja syke Denver SWC-187 -kellolla. Asennusnappi, Kickin oma polli ruudulla ja pitkä striimi ulkona ovat vielä kokeilematta. Muut osat on testattu keinotekoisella Kickillä.
 
-## 10 teemaa
+## 9 teemaa
 
-![Kymmenen teemaa vuorotellen saman kadun päällä](docs/kuvat/teemat.webp)
+![Yhdeksän teemaa vuorotellen saman kadun päällä](docs/kuvat/teemat.webp)
 
-Liikennekyltti, Ruusukulta, Laventeli, Auringonlasku, Revontulet, Smaragdi, Jääkristalli, Musta ja kulta, Tumma pelipaneeli ja Yö. Teema vaihtaa koko overlayn: kartan, pollit, ilmoitukset ja lopetusruudun. Vaihda se asetussivulla kohdassa **Ulkoasu**. [Selaa kuvia ohjesivulla](https://suorapuhe.github.io/StriimiLeiska/#teemat).
+Liikennekyltti, Ruusukulta, Laventeli, Auringonlasku, Revontulet, Smaragdi, Jääkristalli, Musta ja kulta ja Tumma pelipaneeli. Teema vaihtaa koko overlayn: kartan, pollit, ilmoitukset ja lopetusruudun. Vaihda se asetussivulla kohdassa **Ulkoasu**. [Selaa kuvia ohjesivulla](https://suorapuhe.github.io/StriimiLeiska/#teemat).
 
-Samassa kohdassa voit piilottaa kompassin, tasot sekä sykkeen, askeleet ja nopeuden. Muut osat siirtyvät vapaaseen tilaan.
+### Piilota, mitä et tarvitse
+
+Striimaajan näkymän kohdassa **Mitä ruudulla näkyy** on nappi jokaiselle osalle. Samat valinnat ovat asetussivulla.
+
+| Osa | Kun piilotat sen | Komento |
+|---|---|---|
+| Kompassi | Kello ja sää nousevat ylemmäs | `!compass hide` |
+| Syke, askeleet ja nopeus | Koko laatikko lähtee | `!health hide` |
+| Tasot ja XP | Kartta, 1/2-äänestys ja syke laskeutuvat alemmas | `!levels hide` |
+| Kartta | Kompassi lähtee samalla ja palaa kartan mukana | `!map hide` |
 
 ## Kaksi tapaa käyttää
 
@@ -78,6 +87,8 @@ Sama lista on striimaajan näkymässä kohdassa **Kaikki komennot**. Vain striim
 | `!start`, `!live`, `!brb`, `!stop` | Aloitus, kuva auki, tauko ja lopetus. Jos OBS-ohjaus on kytketty, lähetys alkaa ja loppuu samalla ja mikki on mykkä, kun kuva on piilossa. |
 | `!poll stop` | Lopettaa pollin |
 | `!health hide`, `!health show` | Piilottaa tai näyttää sykkeen, askeleet ja nopeuden |
+| `!compass hide`, `!compass show` | Piilottaa tai näyttää kompassin. Se näkyy vain, kun kartta on päällä. |
+| `!levels hide`, `!levels show` | Poistaa tasot käytöstä tai palauttaa ne. Piilossa XP:tä ei kerry. |
 | `!subathon start`, `pause`, `resume`, `off`, `add 10` | Subathon-kello |
 | `!subs 68` | Asettaa subien määrän |
 | `!happyhour2`, `!happyhour off` | Tuplaa tuen tuoman subathon-ajan tunniksi |
@@ -97,7 +108,7 @@ Kopioi `config.example.json` nimelle `config.json` ja käynnistä komennolla `np
 - `startSeconds`, `endSeconds`: aloitus- ja lopetusruudun kesto
 - `obs`: OBS:n ohjaus, vapaaehtoinen, katso [OHJE-STRIIMI.md](OHJE-STRIIMI.md)
 - `chatIgnore`: botit, joita ei lasketa kovimpiin chattaajiin
-- `theme`: `kyltti` (oletus), `ruusukulta`, `laventeli`, `auringonlasku`, `revontulet`, `smaragdi`, `jaakristalli`, `mustakulta`, `peli` tai `yo`
+- `theme`: `kyltti` (oletus), `ruusukulta`, `laventeli`, `auringonlasku`, `revontulet`, `smaragdi`, `jaakristalli`, `mustakulta` tai `peli`
 - `missions`: `command` (tehtävät näkyvät komennolla `!tasks`), `always` (aina), `subathon` (koko subathonin ajan) tai `off`
 - `feedSeconds`: kuinka kauan uusi tukija näkyy vasemmassa yläkulmassa (60 s, 0 = kunnes uudempi tulee)
 - `taskSeconds` ja `taskCooldownSeconds`: kuinka kauan `!tasks` näyttää listan (30 s) ja moderaattorin jäähy (300 s)

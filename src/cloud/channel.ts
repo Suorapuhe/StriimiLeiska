@@ -145,7 +145,7 @@ export class Channel extends DurableObject<Env> {
   private view() {
     const { id, name } = this.owner!;
     const key = (r: KeyName) => `${id}.${this.keys![r]}`;
-    return { name, keys: { overlay: key('overlay'), sensor: key('sensor'), bot: key('bot') }, config: parseConfig(this.raw), chat: !!this.chat };
+    return { name, keys: { overlay: key('overlay'), sensor: key('sensor'), bot: key('bot') }, config: this.engine.currentConfig(), chat: !!this.chat };
   }
   async info(token: string) { return (await this.signedIn(token)) ? this.view() : null; }
   async logout(token: string) {
@@ -179,6 +179,8 @@ export class Channel extends DurableObject<Env> {
     const old = this.engine;
     this.build(config, old.save());
     this.engine.takeOver(old);
+    // Tallennettu asetus voittaa kesken striimin painetut napit.
+    if ('hiddenWidgets' in patch || 'xp' in patch) this.engine.shown = {};
     await this.ctx.storage.put('config', raw);
     await this.save(true);
     this.room.broadcast(Date.now());

@@ -1,5 +1,4 @@
 .scene { position: absolute; inset: 0; background: var(--plate); display: flex; flex-direction: column; justify-content: center; gap: 44px; padding: 0 110px 60px; }
-[data-theme='yo'] .scene { background: #0c0f11; }
 .scene h1 { font-style: italic; font-size: 210px; line-height: .95; margin: 0; white-space: nowrap; text-shadow: 0 10px 40px rgb(0 0 0 / .35); }
 /* Otsikko vasemmalla, striimin XP oikealla */
 .scene .top { display: flex; align-items: center; justify-content: space-between; gap: 60px; }

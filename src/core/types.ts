@@ -114,6 +114,8 @@ export interface Dashboard {
   mapWait: number;
   /** false = striimaaja on lopettanut puhelimen ja kellon tietojen keräyksen */
   collecting: boolean;
+  /** Näkyykö osa katsojille (kompassi vain, kun kartta on päällä) */
+  shown: Record<'compass' | 'player' | 'xp', boolean>;
   /** Jokin auki oleva overlay ei pysty piirtämään karttaa */
   mapBroken: boolean;
   safePlaces: number;

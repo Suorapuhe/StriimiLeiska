@@ -77,9 +77,22 @@ const commands: Record<string, Command> = {
     return 'Polli alkoi';
   },
 
+  compass(e, args) {
+    if (args !== 'hide' && args !== 'show') return 'Muoto: !compass hide tai !compass show';
+    e.shown.compass = args === 'show';
+    if (args === 'hide') return 'Kompassi piilotettu';
+    return e.location.hidden || !e.location.enabled ? 'Kompassi tulee näkyviin, kun kartta on päällä' : 'Kompassi näkyvissä';
+  },
+
+  levels(e, args) {
+    if (args !== 'hide' && args !== 'show') return 'Muoto: !levels hide tai !levels show';
+    e.shown.xp = args === 'show';
+    return args === 'hide' ? 'Tasot pois käytöstä. XP:tä ei kerry' : 'Tasot käytössä';
+  },
+
   health(e, args) {
     if (args !== 'hide' && args !== 'show') return 'Muoto: !health hide tai !health show';
-    e.healthHidden = args === 'hide';
+    e.shown.player = args === 'show';
     return args === 'hide' ? 'Syke, askeleet ja nopeus piilotettu' : 'Syke, askeleet ja nopeus näkyvissä';
   },
 
@@ -227,7 +240,7 @@ export const COMMANDS: { group: string; items: [command: string, help: string][]
     ['!brb', 'Taukoruutu, kunnes kirjoitat !live'], ['!stop', 'Lopetusruutu ja kärkilistat, sitten lähetys sammuu'], ['!mute', 'Mikki mykäksi heti (vaatii OBS-kytkennän). Takaisin: !unmute'], ['!unmute', 'Mikki auki'], ['!xp 12000', 'Asettaa XP:n'],
   ] },
   { group: 'Ruutu ja yksityisyys', items: [
-    ['!map hide', 'Kartta ja kompassi pois heti. Kaupunki, sää ja nopeus jäävät, mutta nopeus on nollassa. Takaisin: !map show'], ['!health hide', 'Syke, askeleet ja nopeus pois. Takaisin: !health show'], ['!cam', 'Kehys toiselle kameralle oikeaan alakulmaan. Sama uudelleen poistaa'], ['!fix', 'Vain OBS:n kanssa: ääni jäljessä tai kuva jumissa, käynnistä puhelimen lähde uudelleen'], ['!calm', 'Rauhallinen tila: sivut piiloon. Sama uudelleen palauttaa'],
+    ['!map hide', 'Kartta ja kompassi pois heti. Kaupunki, sää ja nopeus jäävät, mutta nopeus on nollassa. Takaisin: !map show'], ['!health hide', 'Syke, askeleet ja nopeus pois. Takaisin: !health show'], ['!compass hide', 'Kompassi pois, kellorivi nousee. Takaisin: !compass show'], ['!levels hide', 'Tasot ja XP pois, kartta ja äänestys laskeutuvat. XP:tä ei kerry. Takaisin: !levels show'], ['!cam', 'Kehys toiselle kameralle oikeaan alakulmaan. Sama uudelleen poistaa'], ['!fix', 'Vain OBS:n kanssa: ääni jäljessä tai kuva jumissa, käynnistä puhelimen lähde uudelleen'], ['!calm', 'Rauhallinen tila: sivut piiloon. Sama uudelleen palauttaa'],
   ] },
   { group: 'Tehtävät', items: [
     ['!addgoal Löydä korvapuusti', 'Lisää tehtävän (enintään 20). Ruudulla näkyy viisi kerrallaan, ja lista vierii'], ['!tasks', 'Näyttää tehtävät 30 sekuntia. Moderaattorilla 5 minuutin jäähy. Ajat ja tapa valitaan asetuksissa. !tasks hide piilottaa'], ['!goal1done', 'Tehtävä 1 tehty, antaa XP:tä'], ['!goal1undo', 'Peruu ja ottaa XP:n pois'], ['!goal1remove', 'Poistaa tehtävän'],

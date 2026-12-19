@@ -131,6 +131,11 @@ function settings(c: Config) {
   });
 
   const form = el('form', 'settings',
+    el('h2', '', 'Ulkoasu'), field('Teema', theme),
+    el('h3', '', 'Mitä ruudulla näkyy'), el('p', '', 'Samat napit ovat striimaajan näkymässä, joten voit vaihtaa nämä myös kesken striimin.'),
+    toggle('Kompassi', showCompass, 'Ylhäällä. Näkyy vain, kun kartta on päällä. Ilman sitä kello ja sää nousevat ylemmäs.'),
+    toggle('Syke, askeleet ja nopeus', showPlayer, 'Oikean reunan laatikko.'),
+    toggle('Tasot ja XP', showXp, 'Alareunan palkki. Ilman sitä kartta, äänestys ja syke laskeutuvat alemmas.'),
     el('h2', '', 'Kartta ja yksityisyys'),
     el('p', '', 'Suojatun alueen sisällä karttaa ei näytetä. Suojat ovat vapaaehtoisia, mutta kodin lisäämistä suositellaan: muuten kartta voi näyttää katsojille, missä asut. Ilman suojia kartta avataan striimaajan näkymästä napilla Näytä kartta. Käytä kaupungissa vähintään 300 metrin ja haja-asutusalueella vähintään 3000 metrin sädettä.'),
     zones, el('div', 'line', here, button('Lisää käsin', () => addZone(), 'quiet')),
@@ -147,11 +152,7 @@ function settings(c: Config) {
     field('Aloitusaika tunteina', hours), field('Minuutteja yhdestä subista', subMin), field('Minuutteja yhdestä lahjasubista', giftMin),
     field('Kicksejä yhteen lisäaikaan', kicks, 'Esimerkiksi 500 Kicksiä = 5 minuuttia lisää.'), field('Minuutteja siitä', kicksMin),
     el('h2', '', 'Äänet'), field('Voimakkuus', volume, 'Äänet soivat overlayssa. Jos ne eivät kuulu striimissä, valitse OBS:n selainlähteen asetuksista "Control audio via OBS".'), el('p', '', `Oma ääni: paina Oma ääni ja valitse tiedosto, esimerkiksi MP3. Siitä soi enintään ${MAX_SECONDS} sekuntia. Käytä vain ääniä, joihin sinulla on lupa.`), ...sounds.map((s) => s.row),
-    el('h2', '', 'Ulkoasu'), field('Teema', theme),
-    el('h3', '', 'Mitä ruudulla näkyy'),
-    toggle('Kompassi', showCompass, 'Ylhäällä. Näkyy vain, kun kartta on päällä. Ilman sitä kello ja sää nousevat ylemmäs.'),
-    toggle('Syke, askeleet ja nopeus', showPlayer, 'Kesken striimin saman tekee komento !health hide.'),
-    toggle('Tasot ja XP', showXp, 'Alareunan palkki. Ilman sitä kartta, äänestys ja syke laskeutuvat alemmas.'), el('div', 'save', el('button', '', 'Tallenna')));
+    el('div', 'save', el('button', '', 'Tallenna')));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const privacyZones = [...zones.children].map((row) => {

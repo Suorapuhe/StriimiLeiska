@@ -169,8 +169,8 @@ test('live katkeaa: kello seis, jatkuu itse, ja asetusten tallennus ei hävitä 
   await live(false);
   await o.until(() => o.state().subathon.offline);
   const left = o.state().subathon.pausedLeftMs;
-  assert.equal((await post('/api/me/config', { theme: 'yo' }, { cookie: pomoCookie, origin: BASE })).status, 200);
-  await o.until(() => o.state().theme === 'yo');
+  assert.equal((await post('/api/me/config', { theme: 'peli' }, { cookie: pomoCookie, origin: BASE })).status, 200);
+  await o.until(() => o.state().theme === 'peli');
   assert.equal(o.state().subathon.pausedLeftMs, left);
   assert.ok(o.state().slot, 'polli jatkuu');
   // Testinappi toimii vain striimaajan avaimella.
