@@ -1,4 +1,5 @@
 import { DurableObject } from 'cloudflare:workers';
+import { soundId } from '../hub/sound';
 import { parseConfig, type Config } from '../core/config';
 import { Engine, type SavedState } from '../core/engine';
 import { Room, type ClientRole } from '../hub/room';
@@ -22,6 +23,9 @@ interface Session { hash: string; until: number; app?: boolean }
 const TICK_MS = 500, VIEWERS_MS = 60_000, SAVE_MS = 15_000, SESSION_MS = 30 * 24 * 3600_000, APP_MS = 365 * 24 * 3600_000, LINK_MS = 15 * 60_000, RESUBSCRIBE_MS = 12 * 3600_000;
 const newKeys = (): Keys => ({ overlay: newKey(), sensor: newKey(), bot: newKey() });
 const sha = async (s: string) => [...new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)))].map((b) => b.toString(16).padStart(2, '0')).join('');
+
+/** Näin monta ladattua mutta käyttämätöntä ääntä säilyy */
+const SPARE_SOUNDS = 8;
 
 /** Yksi kanava: moottori, avaimet, asetukset ja yhteydet. Kanavat eivät näe toistensa tietoja. */
 export class Channel extends DurableObject<Env> {
@@ -258,6 +262,25 @@ export class Channel extends DurableObject<Env> {
   }
 
   /* ---- KickBotin widget ---- */
+  /** Striimaajan oma ilmoitusääni. Nimi on sisällön tiiviste, joten sama ääni tallentuu kerran. */
+  async addSound(token: string, bytes: Uint8Array): Promise<string | null> {
+    const id = await soundId(bytes);
+    if (!(await this.signedIn(token))) return null;
+    const used = Object.values(this.engine.config.sounds).map(String), s = this.ctx.storage;
+    const all = [...((await s.get<string[]>('sounds')) ?? []).filter((x) => x !== id), id];
+    // Käytössä olevat säilyvät aina. Muista jäävät uusimmat, jotta tila ei täyty.
+    const spare = all.filter((x) => !used.includes(`oma:${x}`)).slice(-SPARE_SOUNDS);
+    const keep = all.filter((x) => used.includes(`oma:${x}`) || spare.includes(x));
+    await s.put({ [`sound:${id}`]: bytes, sounds: keep });
+    const drop = all.filter((x) => !keep.includes(x)).map((x) => `sound:${x}`);
+    if (drop.length) await s.delete(drop);
+    return id;
+  }
+  async sound(key: string, id: string): Promise<Uint8Array | null> {
+    if (!this.active || !keyMatches(key, `${this.owner!.id}.${this.keys!.overlay}`)) return null;
+    return (await this.ctx.storage.get<Uint8Array>(`sound:${id}`)) ?? null;
+  }
+
   async bot(key: string, body: unknown): Promise<{ status: 200 | 400 | 401; text: string }> {
     if (!this.active || !keyMatches(key, `${this.owner!.id}.${this.keys!.bot}`)) return { status: 401, text: 'Avain ei kelpaa. Kopioi KickBot-osoite uudelleen asetussivulta.' };
     const error = this.room.bot(body, Date.now());

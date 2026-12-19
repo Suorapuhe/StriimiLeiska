@@ -244,3 +244,14 @@ test('sykkeen piilotus ja rauhallinen tila säilyvät, eikä asetusten vaihto ka
   assert.equal(s.slot?.title, 'A?');
   assert.deepEqual([s.theme, s.health.heartRate], ['yo', null]);
 });
+
+test('kartan piilotus vie kompassin, ja sykkeen piilotus vie koko boksin', () => {
+  const { engine, say } = setup({ hiddenWidgets: ['missions'], xp: { enabled: false } });
+  const hidden = () => engine.publicState(0).hiddenWidgets;
+  assert.deepEqual(hidden(), ['missions', 'compass'], 'karttaa ei ole vielä avattu');
+  say('o', '!map show', 0, 'owner'); assert.deepEqual(hidden(), ['missions']);
+  say('m', '!map hide', 0, 'mod'); say('m', '!health hide', 0, 'mod'); assert.deepEqual(hidden(), ['missions', 'compass', 'player']);
+  say('m', '!map show', 0, 'mod'); say('m', '!health show', 0, 'mod'); assert.deepEqual(hidden(), ['missions']);
+  assert.equal(engine.publicState(0).xp, null, 'tasot pois');
+  assert.deepEqual(engine.config.hiddenWidgets, ['missions'], 'asetus ei muutu');
+});

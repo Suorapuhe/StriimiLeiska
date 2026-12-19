@@ -1,4 +1,4 @@
-import type { SoundName } from '../core/config';
+import type { SoundChoice, SoundName } from '../core/config';
 
 // Ilmoitusäänet lasketaan selaimessa. Ei äänitiedostoja eikä tekijänoikeuksia.
 // Sävel: [taajuus Hz, alkuhetki s, kesto s, voimakkuus, aaltomuoto]
@@ -19,19 +19,50 @@ export const SOUNDS: Record<Exclude<SoundName, 'off'>, { label: string; notes: N
 
 let ctx: AudioContext | null = null;
 
+/* Omat äänet: haetaan omalta palvelimelta overlayn avaimella, joka kulkee otsakkeessa eikä osoitteessa. */
+let key = '';
+export const setSoundKey = (value: string) => { key = value; };
+const RETRY_MS = 30_000, WAIT_MS = 2000;
+const own = new Map<string, Promise<AudioBuffer | null>>();
+export function preload(name: SoundChoice): Promise<AudioBuffer | null> {
+  if (!name.startsWith('oma:')) return Promise.resolve(null);
+  let sound = own.get(name);
+  if (!sound) {
+    sound = (async () => {
+      const r = await fetch(`/api/sound/${name.slice(4)}`, { headers: { authorization: `Bearer ${key}` } });
+      if (!r.ok) throw new Error(String(r.status));
+      return await (ctx ??= new AudioContext()).decodeAudioData(await r.arrayBuffer());
+    })().catch((e) => {
+      console.error('Oma ääni ei latautunut', e);
+      setTimeout(() => own.delete(name), RETRY_MS);
+      return null;
+    });
+    own.set(name, sound);
+  }
+  return sound;
+}
+
 /** Soittaa äänen heti tai ei lainkaan: estetyt äänet eivät kasaannu jonoon. */
-export async function play(name: SoundName, volume: number) {
+export async function play(name: SoundChoice, volume: number) {
   if (name === 'off' || volume <= 0) return;
   try {
     ctx ??= new AudioContext();
     if (ctx.state !== 'running') void ctx.resume();
+    const buffer = await Promise.race([preload(name), new Promise<null>((r) => setTimeout(r, WAIT_MS, null))]);
     for (let i = 0; i < 10 && ctx.state !== 'running'; i++) await new Promise((r) => setTimeout(r, 30));
     if (ctx.state !== 'running') return;
     const now = ctx.currentTime + 0.02, out = ctx.createGain(), limit = ctx.createDynamicsCompressor();
     // Korva kuulee voimakkuuden epälineaarisesti.
     out.gain.value = (Math.min(100, volume) / 100) ** 2;
     out.connect(limit).connect(ctx.destination);
-    for (const [hz, at, seconds, gain, wave] of SOUNDS[name].notes) {
+    if (buffer) {
+      const source = ctx.createBufferSource();
+      source.buffer = buffer; source.connect(out); source.start(now);
+      return;
+    }
+    // Jos omaa ääntä ei saada, ilmoitus kuuluu silti.
+    const notes = SOUNDS[name.startsWith('oma:') ? 'kilahdus' : (name as Exclude<SoundName, 'off'>)].notes;
+    for (const [hz, at, seconds, gain, wave] of notes) {
       const osc = ctx.createOscillator(), env = ctx.createGain(), soft = ctx.createBiquadFilter();
       osc.type = wave; osc.frequency.value = hz;
       soft.type = 'lowpass'; soft.frequency.value = wave === 'sine' ? 12_000 : 3500;

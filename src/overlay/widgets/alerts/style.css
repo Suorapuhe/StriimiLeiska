@@ -1,4 +1,4 @@
-.alert { position: absolute; left: 50%; top: 194px; transform: translateX(-50%); display: flex; align-items: center; gap: 26px; --plate: linear-gradient(#ffe667, var(--hi) 50%, #f5b400); --edge: #fff; --shape: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%); color: var(--on-hi); padding: 18px 56px; white-space: nowrap; animation: alert-in .35s ease-out; z-index: 2; }
+.alert { position: absolute; left: 50%; top: 194px; transform: translateX(-50%); display: flex; align-items: center; gap: 26px; --plate: var(--shine); --edge: #fff; --shape: polygon(24px 0, 100% 0, calc(100% - 24px) 100%, 0 100%); color: var(--on-hi); padding: 18px 56px; white-space: nowrap; animation: alert-in .35s ease-out; z-index: 2; }
 .alert b { font-style: italic; font-size: 62px; line-height: 1; }
 .alert span { font-size: 38px; font-weight: 600; }
 @keyframes alert-in { 0% { transform: translate(-50%, -24px) scale(1.04); opacity: 0; } 70% { transform: translate(-50%, 0) scale(.97); opacity: 1; } }

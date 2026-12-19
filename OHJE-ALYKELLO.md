@@ -117,7 +117,7 @@ Sivun pitää olla auki ja näkyvissä, ja kellon muutaman metrin päässä. **I
 
 ## Piilottaminen
 
-`!health hide` piilottaa lukemat ja `!health show` palauttaa ne. Syke on terveystieto, ja katsojat voivat tallentaa sen.
+`!health hide` piilottaa sykkeen, askeleet ja nopeuden, ja `!health show` palauttaa ne. Syke on terveystieto, ja katsojat voivat tallentaa sen.
 
 - Syke himmenee eli sydän pysähtyy 20 sekunnin jälkeen ja katoaa 3 minuutin kuluttua viimeisestä lukemasta.
 - Askeleet katoavat 12 tunnin kuluttua viimeisestä päivityksestä.

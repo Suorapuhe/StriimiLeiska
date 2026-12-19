@@ -60,3 +60,19 @@ if ($('#mah')) {
   $('#mah').oninput = $('#watt').oninput = draw;
   draw();
 }
+
+// 6. Teemojen kuvakaruselli. Ilman tätäkin kuvia voi selata sormella tai nuolinäppäimillä.
+const strip = $('.themes');
+if (strip) {
+  const items = [...strip.children], bar = make('div', 'picks', '');
+  let at = 0;
+  const go = (i) => strip.scrollTo({ left: items[(i + items.length) % items.length].offsetLeft - strip.offsetLeft });
+  const add = (text, label, run) => { const b = make('button', 'tick', text); b.type = 'button'; if (label) b.setAttribute('aria-label', label); b.onclick = run; bar.append(b); return b; };
+  add('‹', 'Edellinen teema', () => go(at - 1));
+  const names = items.map((f, i) => add(f.querySelector('b').textContent, '', () => go(i)));
+  add('›', 'Seuraava teema', () => go(at + 1));
+  const mark = () => { at = Math.round(strip.scrollLeft / strip.clientWidth); names.forEach((b, i) => b.setAttribute('aria-pressed', i === at)); };
+  strip.addEventListener('scroll', mark, { passive: true });
+  strip.after(bar);
+  mark();
+}

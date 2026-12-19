@@ -4,7 +4,7 @@
 .goal .label { font-size: 30px; line-height: 1.1; margin-top: 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .goal .clock { font-size: 92px; line-height: .95; color: var(--hi); }
 /* Happy hour: koko kello vaihtaa väriä, jotta katsojat huomaavat tuplauksen */
-.goal .happy { --plate: linear-gradient(165deg, #ffe667, #ffb300 75%); --edge: #fff; color: var(--on-hi); }
+.goal .happy { --plate: var(--shine); --edge: #fff; color: var(--on-hi); }
 .goal .happy .small { color: var(--on-hi); font-size: 34px; font-weight: 700; font-style: italic; line-height: 1; text-transform: uppercase; }
 .goal .happy .row .num { font-size: 34px; line-height: 1; }
 .goal .happy .clock { color: var(--on-hi); margin-top: 4px; }

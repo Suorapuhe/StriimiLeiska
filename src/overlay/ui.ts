@@ -1,6 +1,6 @@
 import type { Effect, Live, MapState, PublicState } from '../core/types';
 
-export { play } from './sounds';
+export { play, preload } from './sounds';
 
 /**
  * Widget on kansio widgets/<nimi>/index.ts, joka vie tämän oletuksena.

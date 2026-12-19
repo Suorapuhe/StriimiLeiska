@@ -3,6 +3,7 @@ import { bodyLimit } from 'hono/body-limit';
 import { HTTPException } from 'hono/http-exception';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import { CSP, OVERLAY_CSP, keyMatches, sensorKey } from '../hub/security';
+import { MAX_SOUND, isWav } from '../hub/sound';
 import { randomToken } from '../kick/client';
 import { parseKick } from '../kick/events';
 import { channelAllowed, kickFor, missing, type Env } from './env';
@@ -109,6 +110,24 @@ app.post('/api/me/logout', async (c) => {
   if (s) await channel(c.env, s[1]!).logout(s[2]!);
   deleteCookie(c, SESSION, { prefix: 'host', secure: true, path: '/' });
   return c.json({});
+});
+
+/* ---- Omat ilmoitusäänet ---- */
+// Asetussivu muuntaa tiedoston WAViksi, ja vain se kelpaa. Muuta sisältöä ei tallenneta eikä tarjoilla.
+app.post('/api/sound', async (c, next) => {
+  if (c.req.header('origin') !== origin(c) || c.req.header('content-type') !== 'audio/wav') return c.text('Kielletty', 403);
+  return session(c) ? next() : c.text('Kirjaudu uudelleen', 401);
+}, bodyLimit({ maxSize: MAX_SOUND }), async (c) => {
+  const s = session(c)!, bytes = new Uint8Array(await c.req.arrayBuffer());
+  if (!isWav(bytes)) return c.text('Ääni ei kelpaa', 400);
+  const id = await channel(c.env, s[1]!).addSound(s[2]!, bytes);
+  return id ? c.json({ id }) : c.text('Kirjaudu uudelleen', 401);
+});
+app.get('/api/sound/:id{[0-9a-f]{16}}', async (c) => {
+  const key = /^Bearer (.+)$/.exec(c.req.header('authorization') ?? '')?.[1], s = split(key);
+  if (!s) return c.text('Avain ei kelpaa', 401);
+  const bytes = await channel(c.env, s[1]!).sound(key!, c.req.param('id'));
+  return bytes ? c.body(new Uint8Array(bytes), 200, { 'content-type': 'audio/wav' }) : c.text('Ei löydy', 404);
 });
 
 /* ---- Kickin webhook ---- */

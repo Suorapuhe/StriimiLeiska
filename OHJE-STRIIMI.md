@@ -67,6 +67,7 @@ Kokeile ennen striimiä: paina striimaajan näkymästä **Tauko** ja tarkista OB
 
 ## Ääni
 
+- **Omat ilmoitusäänet:** paina asetussivulla kohdassa **Äänet** ilmoituksen vieressä **Oma ääni…**, valitse tiedosto ja paina **Tallenna**. Siitä soi enintään 10 sekuntia.
 - **Tauolla:** ilman OBS-ohjausta katsojat kuulevat sinut taukoruudun alta. Mykistä mikki silloin striimisovelluksesta. Striimaajan näkymä muistuttaa siitä.
 - **Melunpoisto:** tee se OBS:ssä: äänilähde > Suotimet > Melunvaimennus > RNNoise. StriimiLeiska ei tee tätä, koska OBS osaa sen itse.
 - **Tuuli:** ohjelma korjaa tuulen kohinaa huonosti. Mikrofonin karvasuoja auttaa eniten.

@@ -8,6 +8,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, test } from 'node:test';
 import { WebSocket } from 'ws';
+import { encodeWav } from '../src/setup/wav';
 
 const PORT = 48_100 + Math.floor(Math.random() * 500), FAKE = PORT + 1000, BASE = `http://127.0.0.1:${PORT}`;
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -423,4 +424,28 @@ test('sovelluksen Lopeta tyhjentää ruudun heti, eikä vanha lopetus pysäytä 
   await phone({ battery: 62, run: 2000, start: true }); await phone({ stop: true, run: 1000 });
   await o.until(() => o.state().info.battery?.percent === 62); await new Promise((r) => setTimeout(r, 700)); assert.equal(o.state().info.battery.percent, 62);
   o.ws.close();
+});
+
+test('oma ääni: vain striimaaja lisää, vain overlayn avain hakee', async () => {
+  const { cookie } = await login('kaveri'), k = (await me(cookie)).keys;
+  const wav = (v: number) => encodeWav([new Float32Array(441_000).fill(v), new Float32Array(441_000)]);
+  const add = (body: Uint8Array, headers: Record<string, string>) => fetch(`${BASE}/api/sound`, { method: 'POST', body: new Uint8Array(body), headers: { 'content-type': 'audio/wav', origin: BASE, ...headers } });
+  assert.equal((await add(wav(0.1), {})).status, 401);
+  assert.equal((await add(wav(0.1), { cookie, origin: 'https://evil.example' })).status, 403);
+  assert.equal((await add(wav(0.1), { cookie: cookie.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A')) })).status, 401);
+  assert.equal((await add(new TextEncoder().encode(`<script>${'x'.repeat(99)}`), { cookie })).status, 400);
+  assert.equal((await add(new Uint8Array(2_000_000), { cookie })).status, 413);
+  const r = await add(wav(0.1), { cookie }); assert.equal(r.status, 200);
+  const { id } = (await r.json()) as { id: string };
+  const fetchSound = (key: string) => fetch(`${BASE}/api/sound/${id}`, { headers: { authorization: `Bearer ${key}` } });
+  assert.equal((await fetchSound(k.sensor)).status, 404); assert.equal((await fetchSound(pomo.keys.overlay)).status, 404, 'toisen kanavan avain');
+  const got = await fetchSound(k.overlay);
+  assert.deepEqual([got.status, got.headers.get('content-type'), got.headers.get('x-content-type-options')], [200, 'audio/wav', 'nosniff']);
+  assert.deepEqual(new Uint8Array(await got.arrayBuffer()), wav(0.1));
+  assert.deepEqual(await (await post('/api/me/config', { sounds: { sub: `oma:${id}` } }, { cookie, origin: BASE })).json(), { errors: [] });
+  // Käytössä oleva ääni säilyy, vaikka uusia ladataan paljon. Vanhimmat käyttämättömät poistuvat.
+  const ids: string[] = [];
+  for (let i = 1; i <= 9; i++) ids.push(((await (await add(wav(i / 20 + 0.2), { cookie })).json()) as { id: string }).id);
+  assert.equal((await fetchSound(k.overlay)).status, 200);
+  const old = await fetch(`${BASE}/api/sound/${ids[0]}`, { headers: { authorization: `Bearer ${k.overlay}` } }); assert.equal(old.status, 404);
 });

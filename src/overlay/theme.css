@@ -5,6 +5,8 @@
   --ink: #fff; --dim: #b9d2f6; --hi: #ffd21f; --on-hi: #14110a; --track: rgb(255 255 255 / .2); --rim: #9cc7ff;
   --yes: #3ecf6e; --no: #e23d4b; --two: #6fb3ff; --ok: #7be495; --bad: #ff5d5d; --warm: #ff9f2e; --cut: 18px; --border: 3px; --strip: linear-gradient(rgb(8 22 51 / .92), rgb(8 22 51 / .62)); --feed: rgb(11 31 73 / .95);
   --land: #35475a; --road: #e3ebf3; --case: #1b2633; --sea: #2287c4; --park: #3f8458; --house: #6f8aa6; --route: #ffd21f; --pin: #ff4d5e; --arrow: #ffd21f;
+  /* Ilmoituksen pinta ja korostus, joka näkyy suoraan kuvan päällä */
+  --shine: linear-gradient(#ffe667, var(--hi) 50%, #f5b400); --glow: var(--hi);
 }
 [data-theme='kyltti'] {
   --plate: linear-gradient(#1a63c4, #0c4da2 45%, #093f88); --deep: #0c4da2; --edge: #fff; --rim: #fff; --dim: #cfe0f5; --two: #fff; --ok: #9be27f; --bad: #ff8b73;
@@ -15,6 +17,56 @@
   --plate: rgb(12 15 17 / .82); --deep: #0c0f11; --edge: transparent; --rim: #5b6468; --ink: #f4f1e8; --dim: #b9b8b0; --hi: #f2b632;
   --two: #62b4dc; --cut: 10px; --border: 0px; --strip: rgb(12 15 17 / .82); --feed: rgb(12 15 17 / .9);
   --land: #2b3134; --road: #8d9699; --case: #1a1e20; --sea: #2f6f8c; --park: #40583f; --house: #4c5558; --route: #f2b632; --pin: #e8553f; --arrow: #fff;
+}
+/* Seitsemän sävyteemaa. tests/themes.test.ts tarkistaa, että teksti erottuu niissä. */
+/* viininpunainen samettipinta ja ruusukultainen reuna */
+[data-theme='ruusukulta'] {
+  --plate: linear-gradient(165deg, #7a2a48, #3b1026 75%); --deep: #3b1026; --edge: linear-gradient(135deg, #ffe9dc, #c98570 35%, #ffd9c7 60%, #b97560); --rim: #f3bda8;
+  --ink: #fff6f2; --dim: #f3cfd2; --hi: #ffc9b0; --on-hi: #3b1026; --two: #ffa9c0; --ok: #a5e8b8; --bad: #ff8f8f; --warm: #ffb27a; --strip: linear-gradient(rgb(90 28 53 / .95), rgb(59 16 38 / .85)); --feed: rgb(59 16 38 / .95);
+  --land: #53303f; --road: #f8e3dc; --case: #2a0d1b; --sea: #7f9fc0; --park: #6d7a58; --house: #80586a; --route: #ffc9b0; --pin: #ff5c7c; --arrow: #fff;
+  --shine: linear-gradient(#ffe9dc, var(--hi) 50%, #e89f85);
+}
+/* vaalea laventeli, tumman violetti teksti */
+[data-theme='laventeli'] {
+  --plate: linear-gradient(165deg, #f8f3ff, #dccbf7 85%); --deep: #e9defb; --edge: linear-gradient(135deg, #fff, #a583dc 45%, #efe4ff); --rim: #9a78d6;
+  --ink: #2c1650; --dim: #55407c; --hi: #6a2bb8; --on-hi: #fff; --two: #8c2f86; --ok: #1c6b3c; --bad: #b3203c; --warm: #9a4a00; --strip: linear-gradient(#f8f3ff, #e2d4f9); --feed: #f1e8fe;
+  --land: #eee8f5; --road: #fff; --case: #b9a9d2; --sea: #a5c3ee; --park: #c3dcb8; --house: #d9cdea; --route: #6a2bb8; --pin: #d6336c; --arrow: #2c1650;
+  --shine: linear-gradient(#9257dc, var(--hi) 50%, #541c99); --track: rgb(44 22 80 / .2); --glow: #dcc2ff;
+}
+/* violetista korallinpunaiseen */
+[data-theme='auringonlasku'] {
+  --plate: linear-gradient(120deg, #4b1a70, #8c2266 60%, #a83048); --deep: #3c1459; --edge: linear-gradient(120deg, #ff9ad5, #ff7a59 50%, #ffd37a); --rim: #ffa06b;
+  --ink: #fff; --dim: #ffd9d6; --hi: #ffd166; --on-hi: #3c1459; --two: #ffb3e0; --ok: #a8f0b4; --bad: #ffb0a0; --warm: #ffb066; --strip: linear-gradient(90deg, #4b1a70, #8c2266 50%, #a83048); --feed: rgb(75 26 112 / .95);
+  --land: #4d3263; --road: #ffe6d5; --case: #2b1140; --sea: #6d78c9; --park: #6f7d5a; --house: #7b5484; --route: #ffd166; --pin: #ff5470; --arrow: #fff;
+  --shine: linear-gradient(90deg, #ff9f6b, var(--hi) 50%, #ffb0a0);
+}
+/* yötaivas, vihreä ja violetti reunavalo */
+[data-theme='revontulet'] {
+  --plate: linear-gradient(165deg, #123b4a, #0b1c33 70%); --deep: #0b1c33; --edge: linear-gradient(120deg, #5cf2b8, #35b6d6 40%, #a67bff 75%, #5cf2b8); --rim: #5cf2b8;
+  --ink: #f2fffb; --dim: #b5dbe0; --hi: #6ff5c0; --on-hi: #06231f; --two: #c4a6ff; --ok: #8df0a0; --bad: #ff8296; --warm: #ffc069; --strip: linear-gradient(rgb(11 28 51 / .95), rgb(18 59 74 / .8)); --feed: rgb(11 28 51 / .95);
+  --land: #20384a; --road: #d8f3ee; --case: #0b1a28; --sea: #3564a8; --park: #2f7a62; --house: #47647a; --route: #6ff5c0; --pin: #ff6b9a; --arrow: #fff;
+  --shine: linear-gradient(#b4ffe0, var(--hi) 50%, #35c9b0);
+}
+/* syvä smaragdinvihreä ja kultareuna */
+[data-theme='smaragdi'] {
+  --plate: linear-gradient(165deg, #0e5a46, #06302a 75%); --deep: #06302a; --edge: linear-gradient(135deg, #fff0b8, #b98a2f 40%, #f7dd8d 65%, #a37622); --rim: #e3c069;
+  --ink: #fbfff8; --dim: #bfe0d0; --hi: #f5d67b; --on-hi: #06302a; --two: #8fe3d3; --ok: #a4f0a0; --bad: #ff9488; --warm: #ffbd66; --strip: linear-gradient(rgb(8 66 53 / .95), rgb(6 48 42 / .85)); --feed: rgb(6 48 42 / .95);
+  --land: #24483f; --road: #f3ecd2; --case: #0b231e; --sea: #2f86a5; --park: #3f8a55; --house: #5a7a6c; --route: #f5d67b; --pin: #ff6257; --arrow: #fff;
+  --shine: linear-gradient(#fff0b8, var(--hi) 50%, #d8aa42);
+}
+/* jäänvaalea pinta, tummansininen teksti */
+[data-theme='jaakristalli'] {
+  --plate: linear-gradient(165deg, #fff, #cfe6f5 85%); --deep: #e0f0fa; --edge: linear-gradient(135deg, #fff, #6db4dc 45%, #e6f7ff); --rim: #5aa9d6;
+  --ink: #0b2a45; --dim: #36566f; --hi: #00609c; --on-hi: #fff; --two: #5a3fb0; --ok: #12683a; --bad: #b3203c; --warm: #944600; --strip: linear-gradient(#fff, #d8ebf7); --feed: #edf7fd;
+  --land: #eaf1f5; --road: #fff; --case: #a3b8c6; --sea: #8ec7ea; --park: #bcdcc0; --house: #d0dde6; --route: #00609c; --pin: #e0304e; --arrow: #0b2a45;
+  --shine: linear-gradient(#1f8fd0, var(--hi) 50%, #004a7c); --track: rgb(11 42 69 / .18); --glow: #a9e2ff;
+}
+/* mattamusta ja harjattu kulta */
+[data-theme='mustakulta'] {
+  --plate: linear-gradient(165deg, #2a2723, #0e0d0c 70%); --deep: #0e0d0c; --edge: linear-gradient(135deg, #fff1c4, #a97c2c 35%, #f3d58a 60%, #8d641d); --rim: #d9b25f;
+  --ink: #fffaf0; --dim: #d6cbb5; --hi: #f2cf7a; --on-hi: #17130a; --two: #e6c9a8; --ok: #a9e6a0; --bad: #ff8d7d; --warm: #ffb35c; --strip: linear-gradient(rgb(14 13 12 / .95), rgb(32 29 25 / .85)); --feed: rgb(14 13 12 / .95);
+  --land: #34312c; --road: #e9dfc8; --case: #151311; --sea: #35586b; --park: #4c5c43; --house: #5b554b; --route: #f2cf7a; --pin: #ff5f4c; --arrow: #fff;
+  --shine: linear-gradient(#fff1c4, var(--hi) 50%, #c9983e);
 }
 /* Yläreunan osat alkavat kompassin alta */
 #stage { --top: 78px; --base: 48px; }
@@ -36,6 +88,8 @@ body { color: var(--ink); font-family: 'Barlow Condensed', 'Arial Narrow', sans-
 [data-theme='yo'] .plate::before { display: none; }
 [data-theme='kyltti'] .plate::before { clip-path: none; border-radius: 14px; box-shadow: 0 6px 18px rgb(0 0 0 / .4); }
 [data-theme='kyltti'] .plate::after { clip-path: none; border-radius: 10px; box-shadow: inset 0 2px 0 rgb(255 255 255 / .28); }
+/* Pehmeät pyöristetyt kulmat */
+:is([data-theme='ruusukulta'], [data-theme='laventeli'], [data-theme='jaakristalli'], [data-theme='auringonlasku']) .plate { --shape: inset(0 round 20px); }
 .big { font-style: italic; font-weight: 700; }
 .num { font-variant-numeric: tabular-nums; font-weight: 700; }
 .row { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; }

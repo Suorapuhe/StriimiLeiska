@@ -12,6 +12,14 @@ Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, k�
 
 > **Tila:** asennus Cloudflareen, Kick-kirjautuminen ja chatin viestit on kokeiltu oikealla Kick-tilillä. Overlay ja kartta on kokeiltu OBS 33:ssa Linuxissa ja syke Denver SWC-187 -kellolla. Asennusnappi, Kickin oma polli ruudulla ja pitkä striimi ulkona ovat vielä kokeilematta. Muut osat on testattu keinotekoisella Kickillä.
 
+## 10 teemaa
+
+![Kymmenen teemaa vuorotellen saman kadun päällä](docs/kuvat/teemat.webp)
+
+Liikennekyltti, Ruusukulta, Laventeli, Auringonlasku, Revontulet, Smaragdi, Jääkristalli, Musta ja kulta, Tumma pelipaneeli ja Yö. Teema vaihtaa koko overlayn: kartan, pollit, ilmoitukset ja lopetusruudun. Vaihda se asetussivulla kohdassa **Ulkoasu**. [Selaa kuvia ohjesivulla](https://suorapuhe.github.io/StriimiLeiska/#teemat).
+
+Samassa kohdassa voit piilottaa kompassin, tasot sekä sykkeen, askeleet ja nopeuden. Muut osat siirtyvät vapaaseen tilaan.
+
 ## Kaksi tapaa käyttää
 
 | Tapa | Kenelle |
@@ -37,7 +45,7 @@ OBS tekee kaiken kuvalle ja äänelle: lähetyksen, kamerat, mikserin, melunpois
 
 ## Äänet
 
-Seuraajalle, tilaajalle, lahjatilaukselle, Kickseille, raidille ja tehtävälle tai uudelle tasolle voi valita oman äänen tai hiljaisuuden. Valinta tehdään asetussivulla, jossa äänen voi myös kuunnella. Omalla koneella valinta on asetuksissa kohdassa `sounds`: `kilahdus`, `kolikko`, `kassa`, `fanfaari`, `nousu`, `kumu` tai `off`, ja `volume` on 0–100. Äänet tehdään koodilla (`src/overlay/sounds.ts`), joten niissä ei ole tekijänoikeuksia.
+Seuraajalle, tilaajalle, lahjatilaukselle, Kickseille, raidille ja tehtävälle tai uudelle tasolle voi valita oman äänen tai hiljaisuuden. Valinta tehdään asetussivulla, jossa äänen voi myös kuunnella. Napilla **Oma ääni…** lisäät oman tiedoston, esimerkiksi MP3:n: siitä soi enintään 10 sekuntia. Selain muuntaa tiedoston ennen lähetystä, joten alkuperäinen tiedosto ja sen nimi pysyvät koneellasi. Ääni tallentuu omaan Cloudflareesi. Käytä vain ääniä, joihin sinulla on lupa. Omat äänet toimivat Cloudflare-versiossa. Omalla koneella valinta on asetuksissa kohdassa `sounds`: `kilahdus`, `kolikko`, `kassa`, `fanfaari`, `nousu`, `kumu` tai `off`, ja `volume` on 0–100. Äänet tehdään koodilla (`src/overlay/sounds.ts`), joten niissä ei ole tekijänoikeuksia.
 
 ## Kokeile demoa
 
@@ -64,12 +72,12 @@ Sama lista on striimaajan näkymässä kohdassa **Kaikki komennot**. Vain striim
 | `!addgoal Löydä korvapuusti` | Lisää tehtävän, enintään 20. Ruudulla näkyy viisi kerrallaan, ja pidempi lista vierii itse. |
 | `!tasks`, `!tasks hide` | Näyttää tehtävät 30 sekuntia tai piilottaa ne. Moderaattori voi näyttää ne uudelleen 5 minuutin päästä, striimaaja milloin vain. |
 | `!goal1done`, `!goal1undo`, `!goal1remove` | Merkitsee tehdyksi (+250 XP), peruu (ottaa XP:n pois) tai poistaa |
-| `!map hide`, `!map show` | Piilottaa tai näyttää kartan. Kaupunki, sää, kompassi ja nopeus näkyvät silti, mutta kompassi ja nopeus ovat nollassa. |
+| `!map hide`, `!map show` | Piilottaa tai näyttää kartan ja kompassin. Kaupunki, sää ja nopeus näkyvät silti, mutta nopeus on nollassa. |
 | `!vote`, `!vote 60`, `!vote stop` | 1/2-äänestys. Alkaa myös itsestään, kun kolme eri katsojaa kirjoittaa 1 tai 2 |
 | `!poll Minne? Satama, Tori` | Polli, chat vastaa A, B, C |
 | `!start`, `!live`, `!brb`, `!stop` | Aloitus, kuva auki, tauko ja lopetus. Jos OBS-ohjaus on kytketty, lähetys alkaa ja loppuu samalla ja mikki on mykkä, kun kuva on piilossa. |
 | `!poll stop` | Lopettaa pollin |
-| `!health hide`, `!health show` | Piilottaa tai näyttää sykkeen ja askeleet |
+| `!health hide`, `!health show` | Piilottaa tai näyttää sykkeen, askeleet ja nopeuden |
 | `!subathon start`, `pause`, `resume`, `off`, `add 10` | Subathon-kello |
 | `!subs 68` | Asettaa subien määrän |
 | `!happyhour2`, `!happyhour off` | Tuplaa tuen tuoman subathon-ajan tunniksi |
@@ -89,11 +97,11 @@ Kopioi `config.example.json` nimelle `config.json` ja käynnistä komennolla `np
 - `startSeconds`, `endSeconds`: aloitus- ja lopetusruudun kesto
 - `obs`: OBS:n ohjaus, vapaaehtoinen, katso [OHJE-STRIIMI.md](OHJE-STRIIMI.md)
 - `chatIgnore`: botit, joita ei lasketa kovimpiin chattaajiin
-- `theme`: `kyltti` (liikennekyltti, oletus), `peli` (tumma pelipaneeli) tai `yo`
+- `theme`: `kyltti` (oletus), `ruusukulta`, `laventeli`, `auringonlasku`, `revontulet`, `smaragdi`, `jaakristalli`, `mustakulta`, `peli` tai `yo`
 - `missions`: `command` (tehtävät näkyvät komennolla `!tasks`), `always` (aina), `subathon` (koko subathonin ajan) tai `off`
 - `feedSeconds`: kuinka kauan uusi tukija näkyy vasemmassa yläkulmassa (60 s, 0 = kunnes uudempi tulee)
 - `taskSeconds` ja `taskCooldownSeconds`: kuinka kauan `!tasks` näyttää listan (30 s) ja moderaattorin jäähy (300 s)
-- `xp`: XP:n määrät, katso alta
+- `xp`: XP:n määrät, katso alta. `"enabled": false` poistaa tasot.
 - `subathon`: ajat sekunteina. Oletuksena 500 Kicksiä, subi ja lahjasubi tuovat kukin 5 minuuttia.
 - `map.delaySeconds`: kartan viive sekunteina. 0 = ei viivettä (oletus).
 - `map.enabled`: kartta on oletuksena pois. Se vaatii vähintään yhden alueen kohtaan `map.privacyZones`, esimerkiksi `{ "lat": 60.1, "lon": 24.9, "radiusM": 500 }`.
@@ -109,7 +117,7 @@ Kopioi `config.example.json` nimelle `config.json` ja käynnistä komennolla `np
 
 Taso 2 vaatii 1 000 XP:tä ja jokainen seuraava taso 500 enemmän kuin edellinen. XP säilyy striimistä toiseen, myös komennon `!newstream` jälkeen. Samat askeleet lasketaan vain kerran. Lopetusruudun XP on vain tältä striimiltä: ennen sitä kävellyt askeleet näkyvät tasossa, eivät siinä.
 
-Syke, askeleet ja nopeus ovat yhtenä boksina oikeassa alakulmassa, tai oikeassa yläkulmassa, kun subigoalia tai subathonia ei ole. Taso ja XP ovat viivana koko alareunan leveydellä. Vasemmassa yläkulmassa ovat kolme uusinta tukijaa. Nopeus tulee puhelimen GPS:stä, ei arviosta: jos GPS ei mittaa varmaa liikettä, nopeus on 0. Android-sovelluksen kanssa nopeus ja suunta päivittyvät noin sekunnissa, ja liikkeelle lähtö näkyy noin kolmessa sekunnissa. Kun kartta on piilossa, molemmat ovat nollassa.
+Syke, askeleet ja nopeus ovat yhtenä boksina oikeassa alakulmassa, tai oikeassa yläkulmassa, kun subigoalia tai subathonia ei ole. Taso ja XP ovat viivana koko alareunan leveydellä. Vasemmassa yläkulmassa ovat kolme uusinta tukijaa. Nopeus tulee puhelimen GPS:stä, ei arviosta: jos GPS ei mittaa varmaa liikettä, nopeus on 0. Android-sovelluksen kanssa nopeus ja suunta päivittyvät noin sekunnissa, ja liikkeelle lähtö näkyy noin kolmessa sekunnissa. Kun kartta on piilossa, nopeus on nollassa. Komento `!map hide` piilottaa myös kompassin.
 
 ## Syke ja askeleet
 

@@ -80,7 +80,7 @@ const commands: Record<string, Command> = {
   health(e, args) {
     if (args !== 'hide' && args !== 'show') return 'Muoto: !health hide tai !health show';
     e.healthHidden = args === 'hide';
-    return args === 'hide' ? 'Syke ja askeleet piilotettu' : 'Syke ja askeleet näkyvissä';
+    return args === 'hide' ? 'Syke, askeleet ja nopeus piilotettu' : 'Syke, askeleet ja nopeus näkyvissä';
   },
 
   start(e, args, now) {
@@ -227,7 +227,7 @@ export const COMMANDS: { group: string; items: [command: string, help: string][]
     ['!brb', 'Taukoruutu, kunnes kirjoitat !live'], ['!stop', 'Lopetusruutu ja kärkilistat, sitten lähetys sammuu'], ['!mute', 'Mikki mykäksi heti (vaatii OBS-kytkennän). Takaisin: !unmute'], ['!unmute', 'Mikki auki'], ['!xp 12000', 'Asettaa XP:n'],
   ] },
   { group: 'Ruutu ja yksityisyys', items: [
-    ['!map hide', 'Kartta pois heti. Kaupunki, sää, kompassi ja nopeus jäävät, mutta kompassi ja nopeus ovat nollassa. Takaisin: !map show'], ['!health hide', 'Syke ja askeleet pois. Takaisin: !health show'], ['!cam', 'Kehys toiselle kameralle oikeaan alakulmaan. Sama uudelleen poistaa'], ['!fix', 'Vain OBS:n kanssa: ääni jäljessä tai kuva jumissa, käynnistä puhelimen lähde uudelleen'], ['!calm', 'Rauhallinen tila: sivut piiloon. Sama uudelleen palauttaa'],
+    ['!map hide', 'Kartta ja kompassi pois heti. Kaupunki, sää ja nopeus jäävät, mutta nopeus on nollassa. Takaisin: !map show'], ['!health hide', 'Syke, askeleet ja nopeus pois. Takaisin: !health show'], ['!cam', 'Kehys toiselle kameralle oikeaan alakulmaan. Sama uudelleen poistaa'], ['!fix', 'Vain OBS:n kanssa: ääni jäljessä tai kuva jumissa, käynnistä puhelimen lähde uudelleen'], ['!calm', 'Rauhallinen tila: sivut piiloon. Sama uudelleen palauttaa'],
   ] },
   { group: 'Tehtävät', items: [
     ['!addgoal Löydä korvapuusti', 'Lisää tehtävän (enintään 20). Ruudulla näkyy viisi kerrallaan, ja lista vierii'], ['!tasks', 'Näyttää tehtävät 30 sekuntia. Moderaattorilla 5 minuutin jäähy. Ajat ja tapa valitaan asetuksissa. !tasks hide piilottaa'], ['!goal1done', 'Tehtävä 1 tehty, antaa XP:tä'], ['!goal1undo', 'Peruu ja ottaa XP:n pois'], ['!goal1remove', 'Poistaa tehtävän'],

@@ -8,13 +8,23 @@ const zone = z.object({
 
 export const SOUND_NAMES = ['off', 'kilahdus', 'kolikko', 'kassa', 'fanfaari', 'nousu', 'kumu'] as const;
 export type SoundName = (typeof SOUND_NAMES)[number];
-const sound = z.enum(SOUND_NAMES);
+/** Oma ääni on muotoa "oma:" ja tiedoston tiiviste. Osoitetta tai tiedostonimeä ei hyväksytä. */
+const sound = z.union([z.enum(SOUND_NAMES), z.templateLiteral(['oma:', z.string().regex(/^[0-9a-f]{16}$/)])]);
+export type SoundChoice = z.infer<typeof sound>;
+
+/** Teemat ja niiden nimet. Värit ovat tiedostossa src/overlay/theme.css. */
+export const THEMES = {
+  kyltti: 'Liikennekyltti', peli: 'Tumma pelipaneeli', yo: 'Yö',
+  ruusukulta: 'Ruusukulta', laventeli: 'Laventeli', auringonlasku: 'Auringonlasku', revontulet: 'Revontulet',
+  smaragdi: 'Smaragdi', jaakristalli: 'Jääkristalli', mustakulta: 'Musta ja kulta',
+} as const;
+const themes = Object.keys(THEMES) as (keyof typeof THEMES)[];
 
 const seconds = z.number().int().min(0).max(86_400);
 
 export const configSchema = z.strictObject({
   port: z.number().int().min(1024).max(65_535).default(4747),
-  theme: z.enum(['peli', 'kyltti', 'yo']).default('kyltti'),
+  theme: z.enum(themes).default('kyltti'),
   /** Widgetit, joita ei näytetä: esim. ["missions", "compass"] */
   hiddenWidgets: z.array(z.string()).default([]),
   map: z.strictObject({

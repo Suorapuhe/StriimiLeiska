@@ -1,6 +1,6 @@
 import type { Alert } from '../../../core/types';
 import type { Config } from '../../../core/config';
-import { el, play, setText, show, type Widget } from '../../ui';
+import { el, play, preload, setText, show, type Widget } from '../../ui';
 import './style.css';
 
 const SHOW_MS = 5000;
@@ -33,7 +33,11 @@ export default {
       setTimeout(() => { show(box, false); setTimeout(next, GAP_MS); }, ms);
     }
     return {
-      state(s) { sounds = s.sounds; },
+      state(s) {
+        sounds = s.sounds;
+        // Omat äänet haetaan valmiiksi, jotta ne soivat heti ilmoituksen kanssa.
+        for (const v of Object.values(sounds)) if (typeof v === 'string') preload(v);
+      },
       effect(e) {
         if (e.type === 'level' && sounds) void play(sounds.goal, sounds.volume);
         if (e.type !== 'alert') return;

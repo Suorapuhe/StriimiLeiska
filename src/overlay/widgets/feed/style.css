@@ -10,3 +10,6 @@
 .feed b { font-weight: 700; flex: 0 1 auto; min-width: 90px; overflow: hidden; text-overflow: ellipsis; }
 .feed .what { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 600; opacity: .9; }
 @keyframes feed-in { from { transform: translateX(-620px); } }
+/* Vaaleissa teemoissa teksti on tumma, joten pohja ei saa häivyä kuvaan */
+:is([data-theme='laventeli'], [data-theme='jaakristalli']) .feed li { background: var(--feed); text-shadow: none; }
+:is([data-theme='laventeli'], [data-theme='jaakristalli']) .feed li > :not(:first-child) { color: var(--ink); text-shadow: none; }

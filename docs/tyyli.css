@@ -50,3 +50,7 @@ footer { background: #093f88; color: #fff; padding: 30px max(5vw, 18px); border-
 @media (max-width: 600px) { nav a:first-child { margin-right: 6px; } .stack thead { display: none; } .stack tr { display: block; padding: 12px 0; border-bottom: 2px solid var(--line); } .stack td { display: block; border: 0; padding: 2px 0; } .stack td[data-l]::before { content: attr(data-l) ': '; color: var(--dim); font-weight: 600; } .stack td:first-child { font: 700 23px Barlow, sans-serif; } .steps > li { padding-left: 62px; } .steps > li::before { width: 44px; height: 44px; } .steps > li:not(:last-child)::after { left: 20px; } }
 @media (prefers-reduced-motion: no-preference) { html { scroll-behavior: smooth; } }
 .split:has(ol) { align-items: start; }
+/* Teemojen kuvakaruselli */
+.themes { display: flex; overflow-x: auto; scroll-snap-type: x mandatory; border-radius: 12px; scrollbar-width: thin; } .themes figure { flex: 0 0 100%; scroll-snap-align: start; } .themes img { width: 100%; border-radius: 12px; }
+.picks { display: flex; flex-wrap: wrap; gap: 8px; margin: 12px 0 20px; } .picks [aria-label] { font-size: 26px; line-height: 1; min-width: 52px; } .picks [aria-pressed='true'] { background: var(--hi); border-color: var(--hi); color: #14110a; }
+@media (prefers-reduced-motion: no-preference) { .themes { scroll-behavior: smooth; } }

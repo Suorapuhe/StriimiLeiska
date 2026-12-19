@@ -512,7 +512,8 @@ export class Engine {
     const pc = this.vote ? percents(this.vote.ballot.counts()) : [];
     return {
       theme: this.config.theme, scene: this.scene, sceneEndsAt: this.sceneEndsAt, calm: this.calm, camera: this.camera, micMuted: this.micMuted, sounds: this.config.sounds,
-      hiddenWidgets: this.config.hiddenWidgets,
+      // Kompassi kulkee kartan mukana, ja !health hide vie koko boksin. Muut osat siirtyvät vapaalle paikalle.
+      hiddenWidgets: [...this.config.hiddenWidgets, ...(this.location.hidden || !this.location.enabled ? ['compass'] : []), ...(this.healthHidden ? ['player'] : [])],
       info: {
         weather: !gone && this.weather && now - this.weather.at < WEATHER_HIDE_MS ? this.weather.text : null, tz: this.place?.tz ?? null,
         place: !gone && this.place ? `${this.place.city}, ${this.place.country}` : null,

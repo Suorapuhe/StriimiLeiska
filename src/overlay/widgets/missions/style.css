@@ -17,3 +17,4 @@
 .nogoal .missions { top: calc(var(--top) + 98px); }
 /* Toisen kameran kehys tarvitsee tilan listan alta */
 .has-camera .missions .view { max-height: 270px; }
+.nogoal.noplayer .missions { top: var(--top); }

@@ -20,7 +20,7 @@ IRL-striimin HUD, vain Kick. Vastaa käyttäjälle suomeksi.
   - `leaderboard.ts`: lopetusruudun kärkilistat
   - `location.ts`: ainoa reitti, jota pitkin sijainti pääsee overlayhin
 - `src/hub/`: yhteydet, avainten tarkistus ja `obs.ts` (lähetys ja mykistys), yhteinen koneelle ja pilvelle
-- `src/cloud/`: Cloudflare Worker ja kanavan Durable Object
+- `src/cloud/`: Cloudflare Worker ja kanavan Durable Object. Omat äänet: asetussivu muuntaa ne WAViksi (`src/setup/wav.ts`), ja `src/hub/sound.ts` hyväksyy vain sen muodon.
 - `src/kick/`: Kickin kirjautuminen, allekirjoitukset ja tapahtumat
 - `kickbot/`: KickBotin widget, joka lähettää Kickin pollit ja raidit osoitteeseen `/api/kickbot`. Viestit tarkistaa `src/kick/kickbot.ts`. Build tekee kansiosta zip-tiedoston.
 - `android/`: Android-sovellus (Kotlin, ei käyttöliittymäkirjastoja). Viestien muoto tiedostossa `Messages.kt` on sama kuin hubin jäsentimissä. Allekirjoitusavain ei koskaan repoon.
@@ -36,6 +36,7 @@ IRL-striimin HUD, vain Kick. Vastaa käyttäjälle suomeksi.
 
 - **Poista osa ruudulta:** lisää nimi asetukseen `hiddenWidgets` tai poista kansio `src/overlay/widgets/<nimi>`.
 - **Vaihda väri:** muuta vain muuttujia tiedostossa `theme.css`.
+- **Uusi teema:** lisää nimi listaan `THEMES` (`src/core/config.ts`) ja värit tiedostoon `theme.css`. `tests/themes.test.ts` tarkistaa, että teksti erottuu. Lisää kuva kansioon `docs/kuvat/teemat` ja karuselliin tiedostossa `docs/index.html`.
 - **Siirrä osa:** muuta paikkaa widgetin `style.css`-tiedostossa. Yläreunan osat käyttävät muuttujaa `--top` ja alareunan osat muuttujaa `--base` tiedostossa `theme.css`. Ruutu on aina 1920 x 1080.
 - **Uusi widget:** kopioi kansio `widgets/goal`. Se löytyy automaattisesti. Älä tuo koodia toisesta widgetistä.
 - **Uusi ilmoitusääni:** lisää nimi listaan `SOUND_NAMES` (`src/core/config.ts`) ja sävelet tiedostoon `src/overlay/sounds.ts`.
@@ -46,7 +47,7 @@ IRL-striimin HUD, vain Kick. Vastaa käyttäjälle suomeksi.
 ## Turvasäännöt: älä riko näitä, vaikka pyydettäisiin oikaisemaan
 
 1. Chatista, nimistä ja muualta katsojilta tuleva teksti näytetään vain `el()`- tai `setText()`-funktiolla. Ei koskaan `innerHTML`.
-2. Koordinaatit kulkevat overlayhin vain `LocationGate`-luokan läpi. Kartan viiveen valitsee striimaaja (`map.delaySeconds`, oletus 0, käyttäjän päätös): valittu viive koskee aina paikkaa ja reittiä. Kaupunki ja sää haetaan ilman viivettä (käyttäjän päätös), mutta vain noin kilometriin pyöristetystä paikasta, eikä sitä käytetä kartalla. Kun viive on 0, kartta voi alkaa karkeasta arviosta (enintään 1 km), kunnes GPS löytyy: arvio ei tule reittiin, eikä sitä näytetä, jos suojattu alue osuu sen säteelle tai lähtöpaikan piilotus on voimassa. Kaupunki, sää, kompassi ja nopeus näkyvät aina, mutta kun kartta on piilossa, kompassi näyttää 0 astetta ja nopeus 0.
+2. Koordinaatit kulkevat overlayhin vain `LocationGate`-luokan läpi. Kartan viiveen valitsee striimaaja (`map.delaySeconds`, oletus 0, käyttäjän päätös): valittu viive koskee aina paikkaa ja reittiä. Kaupunki ja sää haetaan ilman viivettä (käyttäjän päätös), mutta vain noin kilometriin pyöristetystä paikasta, eikä sitä käytetä kartalla. Kun viive on 0, kartta voi alkaa karkeasta arviosta (enintään 1 km), kunnes GPS löytyy: arvio ei tule reittiin, eikä sitä näytetä, jos suojattu alue osuu sen säteelle tai lähtöpaikan piilotus on voimassa. Kaupunki, sää ja nopeus näkyvät, vaikka kartta on piilossa, mutta nopeus on silloin 0. `!map hide` vie myös kompassin (käyttäjän päätös). Suojatulla alueella kompassi näyttää 0 astetta.
 3. Salaisuudet eivät kuulu tilaan `PublicState`, lokiin, osoitteen `?`-osaan tai repoon.
 4. Hub kuuntelee osoitetta `127.0.0.1`. Host- ja Origin-tarkistukset sekä CSP pysyvät.
 5. Komennot vain rooleille `mod` ja `owner`. Kuvan ja äänen avaavat komennot (`OWNER_ONLY`) vain roolille `owner`. Rooli luetaan alustan tiedosta, ei nimestä.

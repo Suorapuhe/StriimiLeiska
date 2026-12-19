@@ -6,6 +6,7 @@ import type { MapState, PublicState, Scene } from '../core/types';
 import { connect } from './connection';
 import { obsLink, type MicReport } from '../hub/obs';
 import { startGps } from '../phone/gps';
+import { setSoundKey } from './sounds';
 import './theme.css';
 import type { Widget } from './ui';
 
@@ -23,6 +24,7 @@ const params = new URLSearchParams(location.hash.slice(1));
 // Omalle OBS-kohtaukselle voi lukita ruudun: #key=...&scene=brb
 const fixedScene = params.get('scene') as Scene | null;
 stage.classList.toggle('preview', params.has('bg'));
+setSoundKey(params.get('key') ?? '');
 let state: PublicState | null = null;
 let map: MapState = { position: null, route: [], pins: [] };
 
@@ -66,6 +68,8 @@ const send = connect(params.get('key') ?? '', (m) => {
     stage.classList.toggle('has-xp', !!state.xp && !state.hiddenWidgets.includes('xp'));
     // Ilman tavoitetta oikea yläkulma on vapaa, joten syke, askeleet ja nopeus nousevat sinne.
     stage.classList.toggle('nogoal', (!state.goal && !state.subathon) || state.hiddenWidgets.includes('goal'));
+    // Kun syke, askeleet ja nopeus ovat piilossa, tehtävät ja XP-luvut ottavat niiden paikan.
+    stage.classList.toggle('noplayer', state.hiddenWidgets.includes('player'));
     render();
     stage.classList.remove('waiting');
   } else if (m.type === 'map') { map = m.map; renderMap(); }

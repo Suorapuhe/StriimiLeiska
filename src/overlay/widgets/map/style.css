@@ -10,7 +10,7 @@
 .rim { fill: none; stroke: var(--rim); stroke-width: 4; }
 .rim.thin { stroke-width: 2; opacity: .6; }
 .compass line { stroke: var(--rim); stroke-width: 3; opacity: .75; }
-.compass text { fill: #fff; font-size: 25px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
+.compass text { fill: var(--ink); font-size: 25px; font-weight: 700; text-anchor: middle; dominant-baseline: central; }
 .compass .north { fill: var(--hi); font-size: 30px; }
 .me { position: absolute; left: 50%; top: calc(50% + 56px); width: 44px; height: 48px; margin: -28px 0 0 -22px; background: #0a1228; clip-path: polygon(50% 0, 100% 100%, 50% 78%, 0 100%); }
 .me::after { content: ''; position: absolute; inset: 7px 7px 7px; background: var(--arrow); clip-path: inherit; }

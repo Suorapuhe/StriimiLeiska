@@ -1,6 +1,7 @@
-import type { Config, SoundName } from '../core/config';
-import { play, SOUNDS } from '../overlay/sounds';
+import { THEMES, type Config, type SoundChoice } from '../core/config';
+import { play, setSoundKey, SOUNDS } from '../overlay/sounds';
 import { el } from '../overlay/ui';
+import { MAX_SECONDS, fileToWav } from './wav';
 import '../panel/style.css';
 import './style.css';
 
@@ -64,7 +65,10 @@ function select(value: string, options: [string, string][]) {
 }
 
 function settings(c: Config) {
-  const theme = select(c.theme, [['kyltti', 'Liikennekyltti'], ['peli', 'Tumma pelipaneeli'], ['yo', 'Yö']]);
+  const theme = select(c.theme, Object.entries(THEMES));
+  const tick = (on: boolean) => { const i = el('input'); i.type = 'checkbox'; i.checked = on; return i; };
+  const toggle = (label: string, input: HTMLInputElement, help: string) => el('label', 'toggle', input, el('span', '', label), el('small', '', help));
+  const showCompass = tick(!c.hiddenWidgets.includes('compass')), showPlayer = tick(!c.hiddenWidgets.includes('player')), showXp = tick(c.xp.enabled);
   const goals = el('textarea');
   goals.rows = 3;
   goals.value = c.goals.map((g) => `${g.target} ${g.label}`).join('\n');
@@ -98,9 +102,30 @@ function settings(c: Config) {
   const names: [string, string][] = [...Object.entries(SOUNDS).map(([k, v]): [string, string] => [k, v.label]), ['off', 'Ei ääntä']];
   const KINDS = [['follow', 'Uusi seuraaja'], ['sub', 'Tilaaja'], ['gift', 'Lahjatilaus'], ['kicks', 'Kicksit'], ['raid', 'Raidi'], ['goal', 'Tehtävä tai uusi taso']] as const;
   const sounds = KINDS.map(([key, label]) => {
-    const choice = select(c.sounds[key], names), listen = () => void play(choice.value as SoundName, Number(volume.value));
-    choice.addEventListener('change', listen);
-    return { key, choice, row: el('div', 'sound', field(label, choice), button('Kuuntele', listen, 'quiet')) };
+    const saved = c.sounds[key], choice = select(saved, saved.startsWith('oma:') ? [...names, [saved, 'Oma ääni']] : names);
+    const listen = () => void play(choice.value as SoundChoice, Number(volume.value));
+    const file = el('input'), status = el('small');
+    file.type = 'file'; file.accept = 'audio/*'; file.hidden = true; status.setAttribute('role', 'status');
+    const pick = button('Oma ääni…', () => file.click(), 'quiet');
+    choice.addEventListener('change', () => { status.textContent = ''; listen(); });
+    file.addEventListener('change', async () => {
+      const chosen = file.files?.[0];
+      file.value = ''; // sama tiedosto voidaan valita uudelleen
+      if (!chosen) return;
+      pick.disabled = true; status.textContent = 'Ladataan ääntä…';
+      try {
+        const { wav, cut } = await fileToWav(chosen);
+        const r = await fetch('/api/sound', { method: 'POST', headers: { 'content-type': 'audio/wav' }, body: wav }).catch(() => { throw new Error('Ei yhteyttä. Yritä uudelleen.'); });
+        if (!r.ok) throw new Error(r.status === 401 ? 'Kirjautuminen vanheni. Lataa sivu uudelleen.' : `Palvelin ei ottanut ääntä vastaan (${r.status}). Yritä hetken päästä uudelleen.`);
+        const value = `oma:${((await r.json()) as { id: string }).id}`;
+        [...choice.options].find((o) => o.value.startsWith('oma:'))?.remove();
+        const option = el('option', '', 'Oma ääni');
+        option.value = value; choice.append(option); choice.value = value;
+        status.textContent = `${cut ? `Ääni on pitkä, joten siitä soi ${MAX_SECONDS} ensimmäistä sekuntia. ` : ''}Ääni on valmis. Paina vielä Tallenna.`;
+        listen();
+      } catch (e) { status.textContent = (e as Error).message; } finally { pick.disabled = false; }
+    });
+    return { key, choice, row: el('div', 'sound', field(label, choice), button('Kuuntele', listen, 'quiet'), pick, file, status) };
   });
 
   const form = el('form', 'settings',
@@ -119,8 +144,12 @@ function settings(c: Config) {
     el('h2', '', 'Subathon'),
     field('Aloitusaika tunteina', hours), field('Minuutteja yhdestä subista', subMin), field('Minuutteja yhdestä lahjasubista', giftMin),
     field('Kicksejä yhteen lisäaikaan', kicks, 'Esimerkiksi 500 Kicksiä = 5 minuuttia lisää.'), field('Minuutteja siitä', kicksMin),
-    el('h2', '', 'Äänet'), field('Voimakkuus', volume, 'Äänet soivat overlayssa. Jos ne eivät kuulu striimissä, valitse OBS:n selainlähteen asetuksista "Control audio via OBS".'), ...sounds.map((s) => s.row),
-    el('h2', '', 'Ulkoasu'), field('Teema', theme), el('div', 'save', el('button', '', 'Tallenna')));
+    el('h2', '', 'Äänet'), field('Voimakkuus', volume, 'Äänet soivat overlayssa. Jos ne eivät kuulu striimissä, valitse OBS:n selainlähteen asetuksista "Control audio via OBS".'), el('p', '', `Oma ääni: paina Oma ääni ja valitse tiedosto, esimerkiksi MP3. Siitä soi enintään ${MAX_SECONDS} sekuntia. Käytä vain ääniä, joihin sinulla on lupa.`), ...sounds.map((s) => s.row),
+    el('h2', '', 'Ulkoasu'), field('Teema', theme),
+    el('h3', '', 'Mitä ruudulla näkyy'),
+    toggle('Kompassi', showCompass, 'Ylhäällä. Näkyy vain, kun kartta on päällä. Ilman sitä kello ja sää nousevat ylemmäs.'),
+    toggle('Syke, askeleet ja nopeus', showPlayer, 'Kesken striimin saman tekee komento !health hide.'),
+    toggle('Tasot ja XP', showXp, 'Alareunan palkki. Ilman sitä kartta, äänestys ja syke laskeutuvat alemmas.'), el('div', 'save', el('button', '', 'Tallenna')));
   form.addEventListener('submit', (e) => {
     e.preventDefault();
     const privacyZones = [...zones.children].map((row) => {
@@ -133,7 +162,9 @@ function settings(c: Config) {
     const seconds = (i: HTMLInputElement, unit: number) => Math.round(Number(i.value) * unit);
     attempt(async () => {
       const r = await post<{ errors: string[] }>('config', {
-        theme: theme.value, missions: missions.value, voteAutoPeople: Math.round(Number(voteAuto.value)), voteSeconds: seconds(voteTime, 1), feedSeconds: seconds(feedTime, 1), taskSeconds: seconds(taskTime, 1), taskCooldownSeconds: seconds(taskWait, 60),
+        theme: theme.value, xp: { ...c.xp, enabled: showXp.checked },
+        hiddenWidgets: [...c.hiddenWidgets.filter((w) => w !== 'compass' && w !== 'player'), ...(showCompass.checked ? [] : ['compass']), ...(showPlayer.checked ? [] : ['player'])],
+         missions: missions.value, voteAutoPeople: Math.round(Number(voteAuto.value)), voteSeconds: seconds(voteTime, 1), feedSeconds: seconds(feedTime, 1), taskSeconds: seconds(taskTime, 1), taskCooldownSeconds: seconds(taskWait, 60),
         goals: parsed.map((m) => ({ target: Number(m![1]), label: m![2] })).sort((a, b) => a.target - b.target),
         sounds: { ...Object.fromEntries(sounds.map((s) => [s.key, s.choice.value])), volume: Number(volume.value) },
         map: { ...c.map, enabled: privacyZones.length > 0, delaySeconds: Number(delay.value), startZoneM: Number(start.value), privacyZones },
@@ -203,6 +234,7 @@ function chatPermit(me: Me) {
 
 function signedIn(me: Me) {
   const at = (path: string, key: string, extra = '') => `${location.origin}${path}#key=${key}${extra}`;
+  setSoundKey(me.keys.overlay);
   say(`Kirjautunut: ${me.name}`);
   const result = el('p', 'result'), setResult = (text: string) => { result.textContent = text; };
   result.setAttribute('role', 'status');

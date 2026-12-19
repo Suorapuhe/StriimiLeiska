@@ -1,7 +1,7 @@
 /* Keskellä kartan oikean reunan (408 px) ja tietoboksin vasemman reunan (1312 px) väliä */
 .vote { position: absolute; left: 480px; width: 760px; bottom: var(--base); }
-.vote .hint { display: flex; justify-content: space-between; padding: 0 22px 8px; font-size: 32px; font-weight: 700; text-shadow: 0 2px 4px #000, 0 0 3px #000; }
-.vote .track { position: relative; height: 92px; display: flex; overflow: hidden; border: 4px solid #fff; transform: skewX(-12deg); background: var(--no); font-size: 44px; font-weight: 700; }
+.vote .hint { display: flex; color: #fff; justify-content: space-between; padding: 0 22px 8px; font-size: 32px; font-weight: 700; text-shadow: 0 2px 4px #000, 0 0 3px #000; }
+.vote .track { position: relative; height: 92px; display: flex; overflow: hidden; border: 4px solid #fff; transform: skewX(-12deg); color: #fff; background: var(--no); font-size: 44px; font-weight: 700; }
 .vote .one, .vote .two { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 0 26px; white-space: nowrap; }
 .vote .one > *, .vote .two > *, .result > * { transform: skewX(12deg); }
 .vote .one { background: linear-gradient(#63e58d, var(--yes) 50%, #27a853); color: #06210f; border-right: 4px solid #fff; transition: width .5s ease-out; }

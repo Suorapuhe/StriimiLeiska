@@ -21,7 +21,13 @@ code { display: block; overflow-wrap: anywhere; margin-bottom: 10px; font-size: 
 .panel button.quiet:hover { background: #43556a; }
 .zone { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0; }
 .warning { border-left: 5px solid var(--sun); padding-left: 14px; font-weight: 600; }
-.sound { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; margin: 14px 0; }
+.sound { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 8px; align-items: end; margin: 14px 0; }
+.sound small { grid-column: 1 / -1; }
+.sound small:empty { display: none; }
+@media (max-width: 560px) { .sound { grid-template-columns: 1fr 1fr; } .sound .field { grid-column: 1 / -1; } }
+.toggle { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 2px 14px; align-items: center; min-height: 52px; margin: 14px 0; font-weight: 600; font-size: 22px; cursor: pointer; }
+.toggle small { grid-column: 2; }
+.panel.setup .toggle input { width: 30px; height: 30px; min-height: 0; margin: 0; padding: 0; accent-color: var(--sun); }
 .sound .field { margin: 0; }
 .save { position: sticky; bottom: 0; z-index: 1; margin: 24px -14px 0; padding: 12px 14px; background: var(--bg); }
 .panel .save button { width: 100%; min-height: 62px; font-size: 26px; font-weight: 700; background: var(--sun); color: #14110a; }

@@ -24,7 +24,7 @@
 .day { position: relative; flex: none; width: 430px; height: 430px; border-radius: 50%; border: 8px solid var(--rim); overflow: hidden; background: var(--land); }
 .day .canvas { position: absolute; inset: 0; }
 .credit-day { position: absolute; bottom: 26px; left: 0; right: 0; text-align: center; font-size: 15px; color: #fff; text-shadow: 0 0 3px #000; }
-[data-theme='kyltti'] .credit-day { color: #16181a; text-shadow: none; }
+:is([data-theme='kyltti'], [data-theme='laventeli'], [data-theme='jaakristalli']) .credit-day { color: #16181a; text-shadow: none; }
 /* Aloitus ja tauko: iso otsikko yhdellä rivillä, laatat sen alla vierekkäin */
 .scene.wide { align-items: center; gap: 64px; }
 .scene.wide h1 { font-size: 340px; letter-spacing: -2px; }
@@ -32,3 +32,5 @@
 .scene.wide .tile b { font-size: 96px; }
 .scene.wide .tile.hot { background: var(--hi); }
 .scene.wide .tile.hot span, .scene.wide .tile.hot b { color: var(--on-hi); }
+
+[data-theme='laventeli'] .scene .tile, [data-theme='jaakristalli'] .scene .tile { background: rgb(255 255 255 / .55); }
