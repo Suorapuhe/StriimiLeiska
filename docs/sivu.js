@@ -3,7 +3,7 @@ const $ = (s) => document.querySelector(s);
 const make = (tag, cls, text) => Object.assign(document.createElement(tag), { className: cls, textContent: text });
 
 // 1. Jokaiselle vaiheelle "Tein tämän" -nappi, jotta jatkaminen on helppoa myös huomenna.
-const KEY = `tehty:${location.pathname}`;
+const KEY = `tehty2:${location.pathname}`;
 let done = new Set();
 try { done = new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]')); } catch { /* selain estää tallennuksen */ }
 document.querySelectorAll('.steps > li').forEach((li, i) => {

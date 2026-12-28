@@ -49,3 +49,13 @@ code { display: block; overflow-wrap: anywhere; margin-bottom: 10px; font-size: 
 .secret .result:empty { display: none; }
 .secret details code { margin-top: 10px; }
 .secret .step { margin: 16px 0 0; color: #f4f7fa; }
+/* Lisät ovat kiinni, jotta puhelimen vaiheet löytyvät heti */
+.extra { background: var(--card); border-radius: 16px; padding: 4px 18px; margin: 12px 0; }
+.panel.setup .extra > summary { white-space: normal; cursor: pointer; min-height: 56px; display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 24px; font-weight: 700; line-height: 1.15; }
+.extra > summary::after { content: '+'; font-size: 32px; color: var(--sun); }
+.extra[open] > summary::after { content: '−'; }
+.extra .secret { background: var(--bg); }
+.extra .secret input { background: var(--card); }
+.panel.setup .steps .line a { display: inline-flex; align-items: center; min-height: 52px; padding: 8px 20px; border-radius: 12px; background: var(--sun); color: #14110a; font-weight: 700; text-decoration: none; }
+.steps .field input { background: var(--bg) !important; }
+.steps .result:empty { display: none; }

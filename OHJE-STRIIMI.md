@@ -37,7 +37,7 @@ Overlay näkyy ilman tätäkin. Tämä tarvitaan vain, jos haluat ohjata OBS:ä�
 **Cloudflare-versio:**
 
 1. OBS: **Työkalut > WebSocket-palvelimen asetukset**. Ota palvelin käyttöön, pidä tunnistautuminen päällä ja portti 4455.
-2. Avaa asetussivulla kohdasta **Overlay OBS:ään** rivi **Ohjaa OBS:ää komennoilla**. Kirjoita siihen palvelimen salasana ja mikin nimi täsmälleen kuten OBS:n äänimikserissä. Tietoja ei tallenneta sivulle. Salasana menee vain osoitteen `#`-osaan, jota selain ei lähetä palvelimelle.
+2. Avaa asetussivulla kohdasta **Live, joka ei katkea** rivi **Ohjaa OBS:ää komennoilla**. Kirjoita siihen palvelimen salasana ja mikin nimi täsmälleen kuten OBS:n äänimikserissä. Tietoja ei tallenneta sivulle. Salasana menee vain osoitteen `#`-osaan, jota selain ei lähetä palvelimelle.
 3. Paina **Kopioi osoite OBS:ään** ja liitä se OBS:n selainlähteen kohtaan URL vanhan tilalle. Älä näytä osoitetta striimissä.
 4. Paina striimaajan näkymästä **Tauko**. Punaisen palkin pitää lukea "Mikki mykkä" ja OBS:n mikserin näyttää mikki mykkänä. Jos palkissa lukee "Ei vahvistettu", OBS ei ole vahvistanut mykistystä. Paina lopuksi **Live**. Ruudussa Overlay lukee "OBS-ohjaus toimii".
 

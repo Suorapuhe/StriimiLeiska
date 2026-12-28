@@ -1,6 +1,7 @@
 import { THEMES, type Config, type SoundChoice } from '../core/config';
 import { play, setSoundKey, SOUNDS } from '../overlay/sounds';
 import { el } from '../overlay/ui';
+import { ingest } from './ingest';
 import { MAX_SECONDS, fileToWav } from './wav';
 import '../panel/style.css';
 import './style.css';
@@ -206,7 +207,7 @@ function obsOverlay(base: string) {
     i.addEventListener('keydown', (e) => { if (e.key === 'Enter') void copy(); });
     i.addEventListener('input', () => { done.textContent = ''; shown.hidden = true; });
   }
-  const box = secret('Overlay OBS:ään', 'Paina Kopioi. OBS:ssä: Lähteet, +, Selain. Liitä osoite kohtaan URL ja kirjoita leveydeksi 1920 ja korkeudeksi 1080. Muuta ei tarvita.', base);
+  const box = secret('Overlay OBS:ään', 'Sama osoite kuin vaiheessa 2. OBS:ssä: Lähteet, +, Selain. Liitä osoite kohtaan URL ja kirjoita leveydeksi 1920 ja korkeudeksi 1080. Muuta ei tarvita.', base);
   box.append(el('details', '', el('summary', '', 'Ohjaa OBS:ää komennoilla (vapaaehtoinen)'),
     el('p', '', '!start ja !stop ohjaavat lähetystä, !fix korjaa jumiin jääneen kuvan ja mikki mykistyy itsestään tauolla. Näitä ei tallenneta tälle sivulle: ne tulevat vain osoitteeseen, joka liitetään OBS:ään.'),
     field('1. OBS:n salasana', password, 'OBS: Työkalut > WebSocket-palvelimen asetukset. Laita rasti kohtaan Ota WebSocket-palvelin käyttöön. Salasana on kohdassa Näytä yhteyden tiedot.'),
@@ -219,19 +220,46 @@ function obsOverlay(base: string) {
 function kickbot(url: string) {
   const zip = el('a', '', 'Lataa widget (zip)');
   zip.href = '/kickbot-silta.zip'; zip.download = '';
-  return secret('KickBot: Kickin pollit ja raidit', 'Tuo Kickin oman /poll-pollin ja raidit overlayhin. Lataa widget, tuo se KickBotiin, liitä tämä osoite sen asetukseen ja lisää widget OBS:ään. Ohje on ohjesivulla Botti ja klipit. Avaimella voi lähettää vain pollin ja raidin.', url, zip);
+  return secret('KickBot: Kickin pollit ja raidit', 'Tuo Kickin oman /poll-pollin ja raidit overlayhin. Lataa widget, tuo se KickBotiin, liitä tämä osoite sen asetukseen ja lisää widget IRL Prohon tai OBS:ään. Ohje on ohjesivulla Botti ja klipit. Avaimella voi lähettää vain pollin ja raidin.', url, zip);
 }
 
-/** Osoite tehdään vasta painalluksesta: se kelpaa kerran ja 15 minuuttia, joten vanhasta kuvasta tai viestistä ei ole hyötyä. */
-function appLink() {
-  const shown = el('code'), title = 'Android-sovellus';
-  shown.hidden = true;
-  return el('section', 'secret', el('h3', '', title), el('p', '', 'Lähettää sijainnin, akun, askeleet ja sykkeen myös näyttö kiinni. Avaa tämä sivu puhelimessa, paina Kopioi ja sitten sovelluksessa Liitä osoite. Osoite kelpaa yhteen puhelimeen 15 minuutin ajan.'), shown,
-    el('div', 'line', button('Kopioi', attempt(async () => {
-      const { link } = await post<{ link: string }>('app');
-      try { await navigator.clipboard.writeText(link); say(`Kopioitu: ${title}. Liitä se sovellukseen 15 minuutin sisällä.`); } catch { shown.textContent = link; shown.hidden = false; say('Kopiointi ei onnistunut. Kopioi osoite käsin.'); }
-    }))));
+const APK = 'https://github.com/Suorapuhe/StriimiLeiska/releases/latest/download/StriimiLeiska.apk';
+const STREAM_KEY = 'https://dashboard.kick.com/channel/stream';
+const outside = (label: string, href: string) => { const a = el('a', '', label); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+
+/** Kopioi ja kertoo tuloksen napin alla. Salainen osoite näytetään vain, jos kopiointi ei onnistu. */
+function copyButton(label: string, value: () => string | null | Promise<string | null>, next: string) {
+  const done = el('p', 'result'), shown = el('code');
+  done.setAttribute('role', 'status'); shown.hidden = true;
+  return [el('div', 'line', button(label, () => {
+    void (async () => {
+      const text = await value();
+      if (!text) return;
+      try { await navigator.clipboard.writeText(text); shown.hidden = true; done.textContent = `Kopioitu. ${next}`; } catch { shown.textContent = text; shown.hidden = false; done.textContent = 'Kopiointi ei onnistunut. Paina osoitetta pitkään ja kopioi se.'; }
+    })().catch((e: Error) => { done.textContent = e.message; });
+  })), done, shown];
 }
+
+/** Koko käyttöönotto puhelimella. Tietokonetta ei tarvita missään vaiheessa. */
+function phoneSteps(overlay: string) {
+  const url = el('input'), key = el('input'), wrong = el('p', 'result');
+  url.inputMode = 'url'; url.autocomplete = key.autocomplete = 'off'; key.type = 'password'; url.placeholder = 'rtmps://…'; wrong.setAttribute('role', 'status');
+  const step = (title: string, ...parts: (string | Node)[]) => el('li', '', el('h2', '', title), ...parts);
+  return el('ol', 'steps',
+    step('Asenna Android-sovellus', el('p', '', 'Se lähettää kartan, akun, askeleet ja sykkeen. Lataa, avaa tiedosto ja paina Asenna.'), el('div', 'line', outside('Lataa Android-sovellus', APK)),
+      el('p', '', 'Paina sitten tästä Kopioi. Avaa sovellus ja paina Liitä osoite, Yhdistä ja Aloita.'),
+      // Osoite tehdään vasta painalluksesta: se kelpaa kerran ja 15 minuuttia, joten vanhasta kuvasta tai viestistä ei ole hyötyä.
+      ...copyButton('Kopioi sovellukselle', async () => (await post<{ link: string }>('app')).link, 'Avaa StriimiLeiska-sovellus ja paina Liitä osoite. Osoite toimii 15 minuuttia.'),
+      el('p', '', 'Onko sinulla iPhone? Ohita tämä ja katso alta kohta iPhone ja muut laitteet.')),
+    step('Lisää overlay IRL Prohon', el('p', '', 'IRL Pro on ilmainen striimisovellus Play Kaupassa. Paina siellä: Settings, Overlays, Web Overlays, New web overlay. Liitä osoite ja venytä se koko ruudun kokoiseksi.'),
+      ...copyButton('Kopioi overlay', () => overlay, 'Avaa IRL Pro ja liitä se kohtaan New web overlay.')),
+    step('Yhdistä IRL Pro Kickiin', el('p', '', 'Avaa ', outside('Kickin striimiavain', STREAM_KEY), '. Kopioi sieltä kaksi tekstiä näihin. Avainta ei tallenneta eikä lähetetä minnekään.'),
+      field('Stream URL', url), field('Stream Key', key),
+      ...copyButton('Kopioi IRL Prolle', () => { const v = ingest(url.value, key.value); wrong.textContent = v ? '' : 'Tarkista kentät. Ylempi alkaa rtmps:// ja alempi on pitkä avain.'; if (v) key.value = ''; return v; }, 'Avaa IRL Pro: Settings, Connections, New connection. Liitä se siihen.'), wrong),
+    step('Kokeile', el('p', '', 'Avaa striimaajan näkymä. Jos olet kotona, piilota koti napilla Kaupunki 500 m tai Haja-asutus 3 km. Kartta tulee näkyviin, kun lähdet sieltä. Jos et piilota mitään, paina Näytä kartta.'),
+      el('div', 'line', button('Avaa striimaajan näkymä', () => { window.open('/panel', '_blank', 'noopener'); }))));
+}
+const extra = (title: string, ...parts: Node[]) => el('details', 'extra', el('summary', '', title), ...parts);
 
 /** Lupa on vapaaehtoinen: ilman sitä tallessa ei ole mitään avainta Kick-tiliin. */
 function chatPermit(me: Me) {
@@ -251,16 +279,17 @@ function signedIn(me: Me) {
   result.setAttribute('role', 'status');
   app.replaceChildren(
     el('p', 'warning', 'Älä näytä tätä sivua striimissä. Osoitteissa on avaimet.'),
-    el('div', 'line', button('Avaa striimaajan näkymä', () => { window.open('/panel', '_blank', 'noopener'); })),
-    chatPermit(me),
-    obsOverlay(at('/overlay', me.keys.overlay)),
-    appLink(),
-    secret('Overlay puhelimeen', 'Sisältää myös GPS:n. Toimii, jos sovellus antaa selainlähteelle sijaintiluvan. Älä käytä tätä tietokoneella: kartta näyttäisi tietokoneen paikan.', at('/overlay', me.keys.overlay, `&gps=${me.keys.sensor}`)),
-    secret('Puhelimen sijaintisivu', 'Avaa puhelimen selaimessa, jos striimaat toisella laitteella.', at('/phone', me.keys.sensor)),
-    secret('OwnTracks-salasana', `Toimii taustalla. Tila HTTP, osoite ${location.origin}/api/location, käyttäjätunnus kick.`, me.keys.sensor),
-    secret('Kellon askeleet', `Life Dashboard -sovellukseen: osoite ${location.origin}/api/health, otsakkeen nimi Authorization ja arvoksi tämä.`, `Bearer ${me.keys.sensor}`),
-    secret('Syke Bluetoothilla', 'Avaa Chromessa tai Edgessä.', at('/pulse', me.keys.sensor)),
-    kickbot(`${location.origin}/api/kickbot#${me.keys.bot}`),
+    el('h2', '', 'Tee nämä puhelimella'),
+    phoneSteps(at('/overlay', me.keys.overlay)),
+    el('h2', '', 'Lisät, jos haluat'),
+    extra('Kirjoita chattiin ja tuo Kickin pollit', chatPermit(me), kickbot(`${location.origin}/api/kickbot#${me.keys.bot}`)),
+    extra('Live, joka ei katkea: oma tietokone ja OBS', el('p', '', 'Puhelin lähettää silloin kuvan omalle koneellesi, ja kone pitää liven päällä, vaikka puhelimen netti katkeaa. Koneen pitää olla päällä koko striimin ajan. Ohje on ohjesivulla Netti ja palvelin.'), obsOverlay(at('/overlay', me.keys.overlay))),
+    extra('iPhone ja muut laitteet',
+      secret('Overlay ja GPS yhdessä', 'Vain, jos et käytä Android-sovellusta. Toimii, jos striimisovellus antaa overlaylle sijaintiluvan. Älä käytä tietokoneella: kartta näyttäisi tietokoneen paikan.', at('/overlay', me.keys.overlay, `&gps=${me.keys.sensor}`)),
+      secret('OwnTracks-salasana', `Sijainti iPhonesta ja vanhasta Androidista. Tila HTTP, osoite ${location.origin}/api/location, käyttäjätunnus kick.`, me.keys.sensor),
+      secret('Puhelimen sijaintisivu', 'Avaa puhelimen selaimessa, jos striimaat toisella laitteella.', at('/phone', me.keys.sensor)),
+      secret('Kellon askeleet', `Life Dashboard -sovellukseen: osoite ${location.origin}/api/health, otsakkeen nimi Authorization ja arvoksi tämä.`, `Bearer ${me.keys.sensor}`),
+      secret('Syke Bluetoothilla', 'Avaa Chromessa tai Edgessä.', at('/pulse', me.keys.sensor))),
     settings(me.config),
     el('h2', '', 'Yhteys Kickiin'),
     el('div', 'line',
@@ -286,7 +315,7 @@ function signedIn(me: Me) {
 async function start() {
   const copy = (label: string, value: string) => el('div', 'line', el('span', '', label), el('code', '', value),
     button('Kopioi', () => { void navigator.clipboard.writeText(value).then(() => say(`Kopioitu: ${label}`), () => say('Kopiointi ei onnistunut. Kopioi käsin.')); }, 'quiet'));
-  const link = (label: string, href: string) => { const a = el('a', '', label); a.href = href; a.target = '_blank'; a.rel = 'noopener noreferrer'; return a; };
+  const link = outside;
   const query = new URLSearchParams(location.search), error = ERRORS[query.get('virhe') ?? ''];
   if (location.search) history.replaceState(null, '', location.pathname);
   const me = (await (await fetch('/api/me')).json()) as Reply;

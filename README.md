@@ -1,8 +1,8 @@
 # StriimiLeiska
 
-Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, kääntyvä kartta, subigoal, subathon, tehtävät, äänestykset, syke, askeleet, XP ja tasot samassa OBS-lähteessä.
+Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, kääntyvä kartta, subigoal, subathon, tehtävät, äänestykset, syke, askeleet, XP ja tasot samassa overlayssa. Asennus ja striimi onnistuvat pelkällä Android-puhelimella: tietokonetta ei tarvita.
 
-**[Avaa ohjesivu](https://suorapuhe.github.io/StriimiLeiska/)**: asennus vaihe kerrallaan, oma striimipalvelin, striimireppu, KickBot ja striimipäivän lista.
+**[Avaa ohjesivu](https://suorapuhe.github.io/StriimiLeiska/)**: asennus pelkällä puhelimella vaihe kerrallaan, vapaaehtoinen oma striimipalvelin, striimireppu, KickBot ja striimipäivän lista.
 
 **[Lataa Android-sovellus](https://github.com/Suorapuhe/StriimiLeiska/releases/latest/download/StriimiLeiska.apk)** (Android 12 tai uudempi)
 
@@ -10,7 +10,7 @@ Avoin, pelityylinen HUD Kickin IRL-striimeihin. Sää, sijainti, kello, akku, k�
 
 ![StriimiLeiska ruudulla: kompassi, kartta, sää, subigoal, syke ja XP](docs/kuvat/hud.webp)
 
-> **Tila:** asennus Cloudflareen, Kick-kirjautuminen ja chatin viestit on kokeiltu oikealla Kick-tilillä. Overlay ja kartta on kokeiltu OBS 33:ssa Linuxissa ja syke Denver SWC-187 -kellolla. Asennusnappi, Kickin oma polli ruudulla ja pitkä striimi ulkona ovat vielä kokeilematta. Muut osat on testattu keinotekoisella Kickillä.
+> **Tila:** asennus Cloudflareen, Kick-kirjautuminen ja chatin viestit on kokeiltu oikealla Kick-tilillä. Overlay ja kartta on kokeiltu OBS 33:ssa Linuxissa ja syke Denver SWC-187 -kellolla. Asennusnappi, asennus pelkällä puhelimella, Kickin oma polli ruudulla ja pitkä striimi ulkona ovat vielä kokeilematta. Muut osat on testattu keinotekoisella Kickillä.
 
 ## 9 teemaa
 
@@ -29,12 +29,13 @@ Striimaajan näkymän kohdassa **Mitä ruudulla näkyy** on nappi jokaiselle osa
 | Tasot ja XP | Kartta, 1/2-äänestys ja syke laskeutuvat alemmas | `!levels hide` |
 | Kartta | Kompassi lähtee samalla ja palaa kartan mukana | `!map hide` |
 
-## Kaksi tapaa käyttää
+## Kolme tapaa käyttää
 
 | Tapa | Kenelle |
 |---|---|
-| **Cloudflare, ilmainen** | Oikeaan striimiin. Ei omaa palvelinta. Ohje: [OHJE-ASENNUS.md](OHJE-ASENNUS.md) |
-| **Oma kone** | Demo ja muokkaus. Kick toimii vain Cloudflare-versiossa. |
+| **Cloudflare, ilmainen** | Oikeaan striimiin. Pelkkä puhelin riittää. Ohje: [OHJE-ASENNUS.md](OHJE-ASENNUS.md) |
+| **Cloudflare ja oma tietokone** | Vapaaehtoinen lisä: OBS pitää liven päällä, vaikka puhelimen netti katkeaa. [Ohje](https://suorapuhe.github.io/StriimiLeiska/netti.html) |
+| **Pelkkä oma kone** | Demo ja muokkaus. Kick toimii vain Cloudflare-versiossa. |
 
 ## Mistä tiedot tulevat
 
@@ -50,7 +51,7 @@ Ainoa rahalahja on Kicks. Muita lahjoituspalveluja ei käytetä.
 
 ## Mitä OBS tekee ja mitä StriimiLeiska
 
-OBS tekee kaiken kuvalle ja äänelle: lähetyksen, kamerat, mikserin, melunpoiston ja tallennuksen. StriimiLeiska ei tee näitä uudelleen. Se tuo sen, mitä OBS ei tiedä: Kickin tapahtumat, kartan, sään, sykkeen, tavoitteet, äänestykset ja subathon-kellon. Halutessasi se ohjaa OBS:stä sitä, mikä pitää onnistua puhelimella kesken kävelyn: lähetys päälle ja pois, jumiin jääneen kuvan uudelleenkäynnistys (`!fix`) ja mikki kiinni taukoruudun ajaksi. Muuten mykistä mikki striimisovelluksen omasta napista.
+OBS on vapaaehtoinen. Pelkällä puhelimella striimisovellus tekee sen työn. Jos käytät OBS:ää, OBS tekee kaiken kuvalle ja äänelle: lähetyksen, kamerat, mikserin, melunpoiston ja tallennuksen. StriimiLeiska ei tee näitä uudelleen. Se tuo sen, mitä OBS ei tiedä: Kickin tapahtumat, kartan, sään, sykkeen, tavoitteet, äänestykset ja subathon-kellon. Halutessasi se ohjaa OBS:stä sitä, mikä pitää onnistua puhelimella kesken kävelyn: lähetys päälle ja pois, jumiin jääneen kuvan uudelleenkäynnistys (`!fix`) ja mikki kiinni taukoruudun ajaksi. Muuten mykistä mikki striimisovelluksen omasta napista.
 
 ## Äänet
 

@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { THEMES, parseConfig } from '../src/core/config';
 import { isWav, MAX_SOUND, soundId } from '../src/hub/sound';
 import { encodeWav } from '../src/setup/wav';
+import { ingest } from '../src/setup/ingest';
 
 const css = readFileSync('src/overlay/theme.css', 'utf8');
 const block = (name: string) => css.split(name === 'peli' ? ':root {' : `[data-theme='${name}'] {`)[1]?.split('\n}')[0] ?? '';
@@ -41,4 +42,11 @@ test('omaksi ääneksi kelpaa vain oma WAV, ei osoitetta eikä muuta tiedostoa',
   assert.ok(!isWav(new Uint8Array([...wav, 1, 2, 3, 4])), 'perään ei saa liittää mitään');
   assert.equal(parseConfig({ sounds: { sub: 'oma:0123456789abcdef' } }).sounds.sub, 'oma:0123456789abcdef');
   for (const bad of ['oma:../x', 'oma:', 'oma:0123456789abcdef0', 'https://paha.example/a.mp3']) assert.throws(() => parseConfig({ sounds: { sub: bad } }));
+});
+
+test('Kickin osoite ja avain yhdistyvät IRL Pron muotoon', () => {
+  const key = 'sk_us-west-2_abcDEF123';
+  for (const url of ['rtmps://a1.global-contribute.live-video.net', ' rtmps://a1.global-contribute.live-video.net/ ', 'rtmps://a1.global-contribute.live-video.net/app/'])
+    assert.equal(ingest(url, ` ${key} `), `rtmps://a1.global-contribute.live-video.net/app/${key}`);
+  for (const [url, k] of [['', key], ['https://kick.com', key], ['rtmps://a.net', ''], [key, 'rtmps://a.net']] as const) assert.equal(ingest(url, k), null);
 });

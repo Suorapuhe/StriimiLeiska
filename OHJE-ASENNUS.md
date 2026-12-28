@@ -1,8 +1,8 @@
-# Asennus Cloudflareen ilman omaa palvelinta
+# Asennus pelkällä puhelimella
 
-Koodi on GitHubissa ja ohjelma pyörii Cloudflaren ilmaisella tasolla. Et tarvitse vuokrapalvelinta, verkkotunnusta tai omaa konetta päälle.
+Tarvitset vain Android-puhelimen ja sähköpostin. Tietokonetta, vuokrapalvelinta tai verkkotunnusta ei tarvita. Ohjelma pyörii Cloudflaren ilmaisella tasolla.
 
-> **Tila:** asennus Cloudflareen, Kick-kirjautuminen ja chatin viestit on kokeiltu oikealla Kick-tilillä. Asennusnappia ei ole vielä kokeiltu.
+> **Tila:** asennus Cloudflareen, Kick-kirjautuminen ja chatin viestit on kokeiltu oikealla Kick-tilillä. Asennusnappia ja asennusta pelkällä puhelimella ei ole vielä kokeiltu.
 
 Sama ohje kuvina ja pienin askelin on nettisivulla: [asennussivu](https://suorapuhe.github.io/StriimiLeiska/asennus.html).
 
@@ -40,15 +40,20 @@ Avaa oma osoitteesi (`https://striimileiska.OMA.workers.dev`). Siellä on kaksi 
 - **Redirect URL:** `https://OSOITTEESI/auth/callback`
 - **Enable Webhooks** päälle, **Webhook URL:** `https://OSOITTEESI/webhook`
 
-## 4. Kirjaudu
+## 4. Kirjaudu ja tee neljä vaihetta puhelimella
 
-Avaa osoitteesi ja paina **Kirjaudu Kickillä**. Saat omat avaimesi ja osoitteet:
+Avaa osoitteesi puhelimen selaimessa ja paina **Kirjaudu Kickillä**. Sivulla on otsikko **Tee nämä puhelimella**:
 
-- **Overlay OBS:ään:** paina Kopioi ja liitä osoite OBS:ään selainlähteeksi, koko 1920 x 1080. Vapaaehtoinen lisä: jos haluat ohjata OBS:ää komennoilla `!start`, `!stop` ja `!fix`, kopioi osoite kohdasta **Ohjaa OBS:ää komennoilla**: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
-- **Overlay puhelimeen:** sama overlay ja GPS samassa osoitteessa. Sovelluksen pitää antaa sivulle sijaintilupa.
-- **Android-sovellus:** sijainti, akku, askeleet ja syke puhelimesta. Ohje on alla.
-- **KickBot:** valinnainen. Tuo Kickin oman `/poll`-pollin ja raidit ruudulle: [ohje](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta).
-- **Striimaajan näkymä:** chat, katsojat, akku, yhteydet, napit ja kaikki komennot. Aukeaa vain, kun kirjaudut kanavan omistajan Kick-tunnuksilla.
+1. **Asenna sovellus:** lataa se, paina sivulla **Kopioi sovellukselle** ja sovelluksessa **Liitä osoite**, **Yhdistä** ja **Aloita**.
+2. **Lisää overlay IRL Prohon:** paina **Kopioi overlay**. IRL Pro: Settings > Overlays > Web Overlays > New web overlay.
+3. **Yhdistä IRL Pro Kickiin:** liitä sivulle Kickin Stream URL ja Stream Key ja paina **Kopioi IRL Prolle**. IRL Pro: Settings > Connections > New connection. Avainta ei tallenneta eikä lähetetä minnekään.
+4. **Kokeile:** avaa striimaajan näkymä ja piilota koti (**Kaupunki 500 m** tai **Haja-asutus 3 km**). Kartta tulee näkyviin, kun lähdet sieltä. **Näytä kartta** kotona poistaa suojan. Näkymä aukeaa vain kanavan omistajan Kick-tunnuksilla.
+
+Vapaaehtoiset lisät ovat samalla sivulla vaiheiden alla:
+
+- **Kirjoita chattiin ja tuo Kickin pollit:** chat striimaajan näkymästä ja [KickBot-silta](https://suorapuhe.github.io/StriimiLeiska/botti.html#silta).
+- **Live, joka ei katkea:** oma tietokone ja OBS. Kone pitää liven päällä, vaikka puhelimen netti katkeaa. [Ohje](https://suorapuhe.github.io/StriimiLeiska/netti.html), ja OBS:n ohjaus komennoilla: [OHJE-STRIIMI.md](OHJE-STRIIMI.md).
+- **iPhone ja muut laitteet:** OwnTracks, muut kellot ja syke Bluetoothilla.
 
 ## 5. Suojaa kotisi ennen ensimmäistä striimiä
 
@@ -70,7 +75,7 @@ Näin kartta suojaa lisäksi itse:
 Selain pysäyttää sijainnin, kun vaihdat sovellusta. StriimiLeiskan oma sovellus lähettää sijainnin, akun, askeleet ja sykkeen myös näyttö kiinni. Se vaatii Android 12:n.
 
 1. Lataa [StriimiLeiska.apk](https://github.com/Suorapuhe/StriimiLeiska/releases/latest/download/StriimiLeiska.apk) puhelimeen ja asenna se. Varoitus tuntemattomasta lähteestä tulee kaikista Play Kaupan ulkopuolisista sovelluksista.
-2. Avaa asetussivu puhelimen selaimessa ja paina kohdassa **Android-sovellus** **Kopioi**. Paina sovelluksessa **Liitä osoite**. Osoite kelpaa kerran ja 15 minuuttia, mutta liittäminen tehdään vain kerran.
+2. Avaa asetussivu puhelimen selaimessa ja paina vaiheessa 1 **Kopioi sovellukselle**. Paina sovelluksessa **Liitä osoite**. Osoite kelpaa kerran ja 15 minuuttia, mutta liittäminen tehdään vain kerran.
 3. Paina **Aloita** ja salli tarkka sijainti.
 4. Kun lopetat, paina **Lopeta**. Pelkkä pyyhkäisy pois jättää lähetyksen päälle.
 
@@ -80,7 +85,7 @@ Selain pysäyttää sijainnin, kun vaihdat sovellusta. StriimiLeiskan oma sovell
 
 1. Asetukset > Yhteys: tila **HTTP**.
 2. URL: `https://OSOITTEESI/api/location`
-3. Käyttäjätunnus `kick`, salasana asetussivulta kohdasta **OwnTracks-salasana**.
+3. Käyttäjätunnus `kick`, salasana asetussivulta kohdasta **iPhone ja muut laitteet > OwnTracks-salasana**.
 4. Valitse seurantatila **Move**, jotta sijainti päivittyy tiheään. Se kuluttaa akkua.
 
 ## Monta striimaajaa
